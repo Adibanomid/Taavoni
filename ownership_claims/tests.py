@@ -1,0 +1,87 @@
+from datetime import date
+from decimal import Decimal
+
+from django.contrib.contenttypes.models import ContentType
+from django.test import TestCase
+
+from .admin import JalaliDateFormField, format_jalali
+from .models import (
+    Attachment,
+    LandAllocationReference,
+    Member,
+    NotarialTransferDeed,
+    OwnershipClaim,
+    Payment,
+    PowerOfAttorney,
+    RegisteredOwnershipDeed,
+    UnionCard,
+)
+
+
+class OwnershipClaimModelTests(TestCase):
+    def setUp(self):
+        self.member = Member.objects.create(
+            membership_number="M-1",
+            first_name="احمد",
+            last_name="بهمن پور",
+            national_id="0012345678",
+        )
+        self.reference = LandAllocationReference.objects.create(code="66316")
+        self.claim = OwnershipClaim.objects.create(
+            file_number="C-1",
+            member=self.member,
+            land_allocation_reference=self.reference,
+            expected_total_price=Decimal("1140000"),
+        )
+
+    def test_claim_payment_totals(self):
+        Payment.objects.create(claim=self.claim, order=1, amount=Decimal("350000"))
+        Payment.objects.create(claim=self.claim, order=2, amount=Decimal("100000"))
+
+        self.assertEqual(self.claim.total_paid_amount, Decimal("450000"))
+        self.assertEqual(self.claim.payment_balance, Decimal("690000"))
+
+    def test_zero_or_one_document_of_each_type(self):
+        UnionCard.objects.create(claim=self.claim, card_number="CARD-1")
+        PowerOfAttorney.objects.create(
+            claim=self.claim,
+            principal_name="شرکت تعاونی برق",
+            attorney_name="احمد علی بهمن پور",
+            poa_number="97946",
+        )
+        deed = NotarialTransferDeed.objects.create(
+            claim=self.claim,
+            transferor_name="شرکت تعاونی برق",
+            transferee_name="احمد علی بهمن پور",
+            deed_number="49525",
+        )
+        RegisteredOwnershipDeed.objects.create(
+            claim=self.claim,
+            registered_reference="316/1447",
+            registered_owner_name="احمد علی بهمن پور",
+            based_on_deed_number="49525",
+            based_on_transfer_deed=deed,
+        )
+
+        self.assertEqual(self.claim.union_card.card_number, "CARD-1")
+        self.assertEqual(self.claim.power_of_attorney.poa_number, "97946")
+        self.assertEqual(self.claim.notarial_transfer_deed.deed_number, "49525")
+        self.assertEqual(self.claim.registered_ownership_deed.based_on_transfer_deed, deed)
+
+    def test_generic_attachment_can_attach_to_claim(self):
+        content_type = ContentType.objects.get_for_model(OwnershipClaim)
+        attachment = Attachment.objects.create(
+            content_type=content_type,
+            object_id=self.claim.id,
+            file="evidence/test/example.jpg",
+            attachment_type=Attachment.AttachmentType.DOCUMENT_SCAN,
+        )
+
+        self.assertEqual(attachment.content_object, self.claim)
+
+    def test_jalali_date_field_accepts_persian_calendar_input(self):
+        field = JalaliDateFormField()
+        parsed = field.clean("1403/05/12")
+
+        self.assertEqual(parsed, date(2024, 8, 2))
+        self.assertEqual(format_jalali(parsed), "1403/05/12")

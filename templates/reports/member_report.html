@@ -1,0 +1,92 @@
+{% extends "admin/base_site.html" %}
+{% load humanize %}
+
+{% block content %}
+
+<h1>گزارش عضو</h1>
+
+<form method="get">
+
+    <div class="form-group">
+
+        <select
+            name="member"
+            class="form-control"
+        >
+
+            <option value="">
+                انتخاب عضو
+            </option>
+
+            {% for member in members %}
+
+                <option
+                    value="{{ member.id }}"
+                    {% if selected_member.id == member.id %}
+                    selected
+                    {% endif %}
+                >
+                    {{ member }}
+                </option>
+
+            {% endfor %}
+
+        </select>
+
+    </div>
+
+    <br>
+
+    <button
+        type="submit"
+        class="btn btn-primary"
+    >
+        نمایش گزارش
+    </button>
+
+</form>
+
+{% if selected_member %}
+
+<hr>
+
+<h3>
+
+    {{ selected_member.first_name }}
+    {{ selected_member.last_name }}
+
+</h3>
+
+<table class="table table-striped">
+
+    <thead>
+        <tr>
+            <th>نوع واگذاری</th>
+            <th>تعداد</th>
+            <th>مبلغ پرداختی</th>
+        </tr>
+    </thead>
+
+    <tbody>
+
+        {% for row in report_rows %}
+
+        <tr>
+
+            <td>{{ row.document }}</td>
+
+            <td>{{ row.count }}</td>
+
+            <td>{{ row.amount|intcomma }}</td>
+
+        </tr>
+
+        {% endfor %}
+
+    </tbody>
+
+</table>
+
+{% endif %}
+
+{% endblock %}

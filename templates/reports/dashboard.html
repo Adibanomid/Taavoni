@@ -1,0 +1,140 @@
+{% load static %} {% load humanize %}
+
+<!DOCTYPE html>
+
+<html dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+
+    <title>داشبورد مدیریتی</title>
+
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    {% comment %}
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    {% endcomment %}
+  </head>
+
+  <body>
+    <h1 class="dashboard-title">داشبورد مدیریتی</h1>
+
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">اعضا</div>
+        <div class="kpi-value">{{ stats.total_members }}</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">قراردادها</div>
+        <div class="kpi-value">{{ stats.total_contracts }}</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">پرداخت‌ها</div>
+        <div class="kpi-value">{{ stats.total_payments }}</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">مانده بدهی</div>
+        <div class="kpi-value">{{ stats.total_remaining|intcomma }}</div>
+      </div>
+    </div>
+
+    <div class="chart-grid">
+      <div class="chart-card">
+        <h3>توزیع انواع واگذاری</h3>
+
+        <canvas id="pieChart"></canvas>
+      </div>
+
+      <div class="chart-card">
+        <h3>مبالغ پرداختی</h3>
+
+        <canvas id="barChart"></canvas>
+      </div>
+    </div>
+
+    <div class="table-card">
+      <h3>10 پرداخت اخیر</h3>
+
+      <table>
+        <tr>
+          <th>عضو</th>
+          <th>مبلغ</th>
+          <th>تاریخ</th>
+        </tr>
+
+        {% for payment in recent_payments %}
+
+        <tr>
+          <td>{{ payment.contract.member }}</td>
+
+          <td>{{ payment.amount|intcomma }}</td>
+
+          <td>{{ payment.payment_date }}</td>
+        </tr>
+
+        {% endfor %}
+      </table>
+    </div>
+
+    <div class="table-card">
+      <h3>10 بدهکار برتر</h3>
+
+      <table>
+        <tr>
+          <th>عضو</th>
+          <th>بدهی</th>
+        </tr>
+
+        {% for row in top_debtors %}
+
+        <tr>
+          <td>{{ row.member }}</td>
+
+          <td>{{ row.debt|intcomma }}</td>
+        </tr>
+
+        {% endfor %}
+      </table>
+    </div>
+
+    {{ distribution|json_script:"distribution-data" }} {{
+    amounts|json_script:"amount-data" }}
+
+    <script>
+      const distribution = JSON.parse(
+        document.getElementById("distribution-data").textContent
+      );
+
+      const amounts = JSON.parse(
+        document.getElementById("amount-data").textContent
+      );
+
+      new Chart(document.getElementById("pieChart"), {
+        type: "pie",
+        data: {
+          labels: distribution.map((x) => x.name),
+          datasets: [
+            {
+              data: distribution.map((x) => x.count),
+            },
+          ],
+        },
+      });
+
+      new Chart(document.getElementById("barChart"), {
+        type: "bar",
+        data: {
+          labels: amounts.map((x) => x.name),
+          datasets: [
+            {
+              label: "مبلغ",
+              data: amounts.map((x) => x.amount),
+            },
+          ],
+        },
+      });
+    </script>
+  </body>
+</html>

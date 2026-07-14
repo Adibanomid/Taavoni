@@ -1,0 +1,77 @@
+{% extends "admin/base_site.html" %} {% load humanize %} {% block content %}
+
+<h1>گزارش کلی</h1>
+
+<h2>Rows: {{ report_rows|length }}</h2>
+
+<div class="row">
+  <div class="col-md-3">
+    <div class="card">
+      <div class="card-body">
+        <h5>اعضا</h5>
+        <h2>{{ stats.total_members }}</h2>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-3">
+    <div class="card">
+      <div class="card-body">
+        <h5>قراردادها</h5>
+        <h2>{{ stats.total_contracts }}</h2>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-3">
+    <div class="card">
+      <div class="card-body">
+        <h5>پرداخت‌ها</h5>
+        <h2>{{ stats.total_payments }}</h2>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-3">
+    <div class="card">
+      <div class="card-body">
+        <h5>جمع پرداختی</h5>
+        <h2>{{ stats.total_paid|intcomma }}</h2>
+      </div>
+    </div>
+  </div>
+</div>
+
+<br />
+
+<div class="card">
+  <div class="card-header">خلاصه واگذاری‌ها</div>
+
+  <div class="card-body">
+    <table class="table table-striped">
+      <thead>
+        <tr>
+          <th>نوع واگذاری</th>
+          <th>تعداد</th>
+          <th>مبلغ پرداختی</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        {% for row in report_rows %}
+
+        <tr>
+          <td>{{ row.document }}</td>
+
+          <td>{{ row.count }}</td>
+
+          <td>{{ row.amount|intcomma }}</td>
+        </tr>
+
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}
