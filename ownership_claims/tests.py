@@ -2,6 +2,7 @@ from datetime import date
 from decimal import Decimal
 
 from django.contrib.contenttypes.models import ContentType
+from django.core.exceptions import FieldDoesNotExist
 from django.test import TestCase
 
 from .admin import JalaliDateFormField, format_jalali
@@ -35,11 +36,26 @@ class OwnershipClaimModelTests(TestCase):
         )
 
     def test_claim_payment_totals(self):
-        Payment.objects.create(claim=self.claim, order=1, amount=Decimal("350000"))
-        Payment.objects.create(claim=self.claim, order=2, amount=Decimal("100000"))
+        Payment.objects.create(claim=self.claim, amount=Decimal("350000"))
+        Payment.objects.create(claim=self.claim, amount=Decimal("100000"))
 
         self.assertEqual(self.claim.total_paid_amount, Decimal("450000"))
         self.assertEqual(self.claim.payment_balance, Decimal("690000"))
+
+    def test_area_and_payment_amount_are_whole_number_decimals(self):
+        self.assertEqual(OwnershipClaim._meta.get_field("allocated_area_sqm").decimal_places, 0)
+        self.assertEqual(Payment._meta.get_field("amount").decimal_places, 0)
+
+    def test_removed_payment_fields_are_not_in_schema(self):
+        for field_name in (
+            "order",
+            "destination_name",
+            "payment_source",
+            "is_apparent_or_fictitious",
+            "is_extra_collected",
+        ):
+            with self.assertRaises(FieldDoesNotExist):
+                Payment._meta.get_field(field_name)
 
     def test_zero_or_one_document_of_each_type(self):
         UnionCard.objects.create(claim=self.claim, card_number="CARD-1")

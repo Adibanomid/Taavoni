@@ -8,6 +8,29 @@ from django.views.decorators.http import require_http_methods
 from . import services
 
 
+def pagination_context(request, pagination):
+    def page_url(page_number):
+        params = request.GET.copy()
+        params["page"] = page_number
+        return f"?{params.urlencode()}"
+
+    current_page = pagination["page"]
+    total_pages = pagination["total_pages"]
+    first_page = max(1, current_page - 2)
+    last_page = min(total_pages, current_page + 2)
+    pagination["pages"] = [
+        {
+            "number": number,
+            "url": page_url(number),
+            "active": number == current_page,
+        }
+        for number in range(first_page, last_page + 1)
+    ]
+    pagination["previous_url"] = page_url(current_page - 1) if pagination["has_previous"] else None
+    pagination["next_url"] = page_url(current_page + 1) if pagination["has_next"] else None
+    return pagination
+
+
 @staff_member_required
 @require_http_methods(["GET"])
 def dashboard_page(request):
@@ -31,7 +54,8 @@ def claims_page(request):
         "claims_dashboard/pages/claims_list.html",
         {
             "claims": data["results"],
-            "pagination": data["pagination"],
+            "pagination": pagination_context(request, data["pagination"]),
+            "filter_options": services.claim_filter_options(),
         },
     )
 

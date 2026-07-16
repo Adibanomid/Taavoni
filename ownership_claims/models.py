@@ -3,7 +3,6 @@ from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
-from django.db.models import Q
 from django.utils import timezone
 
 
@@ -156,7 +155,7 @@ class OwnershipClaim(TimeStampedModel):
     )
     allocated_area_sqm = models.DecimalField(
         max_digits=18,
-        decimal_places=2,
+        decimal_places=0,
         null=True,
         blank=True,
         verbose_name="مساحت واگذار شده",
@@ -391,22 +390,14 @@ class Account(TimeStampedModel):
 
 
 class Payment(TimeStampedModel):
-    class PaymentSource(models.TextChoices):
-        RECEIPT = "receipt", "فیش/رسید"
-        CARD_AMOUNT = "card_amount", "مبلغ کارت"
-        BANK_STATEMENT = "bank_statement", "صورت حساب بانکی"
-        IMPORTED_EXCEL = "imported_excel", "وارد شده از اکسل"
-        UNKNOWN = "unknown", "نامشخص"
-
     claim = models.ForeignKey(
         OwnershipClaim,
         on_delete=models.CASCADE,
         related_name="payments",
         verbose_name="پرونده ادعای مالکیت",
     )
-    order = models.PositiveIntegerField(null=True, blank=True, verbose_name="ترتیب پرداخت")
     paid_at = models.DateField(null=True, blank=True, verbose_name="تاریخ پرداخت")
-    amount = models.DecimalField(max_digits=18, decimal_places=2, verbose_name="مبلغ به تومان")
+    amount = models.DecimalField(max_digits=18, decimal_places=0, verbose_name="مبلغ به تومان")
     destination_account = models.ForeignKey(
         Account,
         on_delete=models.SET_NULL,
@@ -415,16 +406,7 @@ class Payment(TimeStampedModel):
         related_name="payments",
         verbose_name="حساب مقصد",
     )
-    destination_name = models.CharField(max_length=200, blank=True, verbose_name="مقصد")
     receipt_number = models.CharField(max_length=100, blank=True, db_index=True, verbose_name="شماره رسید")
-    payment_source = models.CharField(
-        max_length=40,
-        choices=PaymentSource.choices,
-        default=PaymentSource.UNKNOWN,
-        verbose_name="منبع پرداخت",
-    )
-    is_apparent_or_fictitious = models.BooleanField(default=False, verbose_name="مبلغ صوری/ظاهری")
-    is_extra_collected = models.BooleanField(default=False, verbose_name="اضافه دریافتی")
     status = models.CharField(
         max_length=30,
         choices=EvidenceStatus.choices,
@@ -437,20 +419,11 @@ class Payment(TimeStampedModel):
     class Meta:
         verbose_name = "پرداخت"
         verbose_name_plural = "پرداخت ها"
-        ordering = ["claim", "order", "paid_at"]
-        constraints = [
-            models.UniqueConstraint(
-                fields=["claim", "order"],
-                condition=Q(order__isnull=False),
-                name="unique_payment_order_per_claim",
-            ),
-        ]
+        ordering = ["claim", "paid_at", "pk"]
         indexes = [
             models.Index(fields=["claim", "paid_at"]),
             models.Index(fields=["receipt_number"]),
             models.Index(fields=["status"]),
-            models.Index(fields=["is_apparent_or_fictitious"]),
-            models.Index(fields=["is_extra_collected"]),
         ]
 
     def __str__(self):

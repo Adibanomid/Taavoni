@@ -64,15 +64,10 @@ class PaymentForm(ModelDefaultsForm):
     class Meta:
         model = Payment
         fields = [
-            "order",
             "paid_at",
             "amount",
             "destination_account",
-            "destination_name",
             "receipt_number",
-            "payment_source",
-            "is_apparent_or_fictitious",
-            "is_extra_collected",
             "status",
             "notes",
         ]

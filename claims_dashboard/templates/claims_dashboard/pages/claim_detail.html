@@ -1,6 +1,6 @@
 {% extends "claims_dashboard/velzon/base.html" %}
 
-{% block title %}جزئیات پرونده{% endblock title %}
+{% block title %}پرونده {{ claim.file_number }}{% endblock title %}
 
 {% block content %}
 <div class="main-content">
@@ -9,78 +9,164 @@
             {% include "claims_dashboard/velzon/partials/page-title.html" with title="جزئیات پرونده" %}
 
             <div class="row">
-                <div class="col-xl-4">
-                    <div class="card">
-                        <div class="card-body">
-                            <h5 class="card-title mb-3">{{ claim.file_number }}</h5>
+                <div class="col-xl-3 col-md-6">
+                    <div class="card card-animate">
+                        <div class="card-body d-flex align-items-center">
+                            <div class="avatar-sm flex-shrink-0"><span class="avatar-title bg-primary-subtle text-primary rounded-2 fs-3"><i class="ri-folder-2-line"></i></span></div>
+                            <div class="flex-grow-1 ms-3"><p class="text-muted mb-1">شماره پرونده</p><h5 class="mb-0">{{ claim.file_number }}</h5></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-xl-3 col-md-6">
+                    <div class="card card-animate">
+                        <div class="card-body d-flex align-items-center">
+                            <div class="avatar-sm flex-shrink-0"><span class="avatar-title bg-{{ claim.status_badge }}-subtle text-{{ claim.status_badge }} rounded-2 fs-3"><i class="ri-scales-3-line"></i></span></div>
+                            <div class="flex-grow-1 ms-3"><p class="text-muted mb-1">وضعیت ادعا</p><h5 class="mb-0">{{ claim.status_label }}</h5></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-xl-3 col-md-6">
+                    <div class="card card-animate">
+                        <div class="card-body d-flex align-items-center">
+                            <div class="avatar-sm flex-shrink-0"><span class="avatar-title bg-success-subtle text-success rounded-2 fs-3"><i class="ri-money-dollar-circle-line"></i></span></div>
+                            <div class="flex-grow-1 ms-3"><p class="text-muted mb-1">مجموع پرداختی (تومان)</p><h5 class="mb-0">{{ claim.total_paid_amount|floatformat:0 }}</h5></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-xl-3 col-md-6">
+                    <div class="card card-animate">
+                        <div class="card-body d-flex align-items-center">
+                            <div class="avatar-sm flex-shrink-0"><span class="avatar-title bg-warning-subtle text-warning rounded-2 fs-3"><i class="ri-bank-card-line"></i></span></div>
+                            <div class="flex-grow-1 ms-3"><p class="text-muted mb-1">مانده بدهی (تومان)</p><h5 class="mb-0">{{ claim.payment_balance|default_if_none:"-"|floatformat:0 }}</h5></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <ul class="nav nav-tabs-custom rounded card-header-tabs border-bottom-0" role="tablist">
+                        <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#claim-general" role="tab"><i class="ri-file-list-3-line me-1"></i> پرونده</a></li>
+                        <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#claim-member" role="tab"><i class="ri-user-3-line me-1"></i> عضو</a></li>
+                        <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#claim-payments" role="tab"><i class="ri-bank-card-line me-1"></i> پرداخت ها <span class="badge bg-primary-subtle text-primary ms-1">{{ claim.payments|length }}</span></a></li>
+                        <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#claim-documents" role="tab"><i class="ri-file-copy-2-line me-1"></i> مدارک</a></li>
+                        <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#claim-attachments" role="tab"><i class="ri-attachment-2 me-1"></i> پیوست ها <span class="badge bg-primary-subtle text-primary ms-1">{{ claim.all_attachments|length }}</span></a></li>
+                    </ul>
+                </div>
+                <div class="card-body">
+                    <div class="tab-content">
+                        <div class="tab-pane active" id="claim-general" role="tabpanel">
+                            <div class="row">
+                                {% for label, value in claim.display_fields %}
+                                <div class="col-xl-4 col-md-6 mb-3">
+                                    <p class="text-muted mb-1">{{ label }}</p>
+                                    <p class="fw-medium mb-0">{{ value }}</p>
+                                </div>
+                                {% endfor %}
+                            </div>
+                            <div class="border-top pt-3 mt-1">
+                                <p class="text-muted mb-1">شرکا</p>
+                                {% for partner in claim.partners %}
+                                <a href="{% url 'claims_dashboard:claim_page' partner.id %}" class="badge bg-info-subtle text-info me-1">{{ partner.file_number }} - {{ partner.member.full_name }}</a>
+                                {% empty %}<span class="text-muted">ثبت نشده</span>{% endfor %}
+                            </div>
+                            <div class="border-top pt-3 mt-3">
+                                <p class="text-muted mb-1">یادداشت پرونده</p>
+                                <p class="mb-0 text-break">{{ claim.notes|default:"ثبت نشده"|linebreaksbr }}</p>
+                            </div>
+                        </div>
+
+                        <div class="tab-pane" id="claim-member" role="tabpanel">
+                            <div class="d-flex align-items-center mb-4">
+                                <div class="avatar-md flex-shrink-0"><span class="avatar-title bg-primary-subtle text-primary rounded-circle fs-2"><i class="ri-user-3-line"></i></span></div>
+                                <div class="flex-grow-1 ms-3"><h5 class="mb-1">{{ claim.member.full_name }}</h5><a href="{% url 'claims_dashboard:member_page' claim.member.id %}" class="link-primary">مشاهده صفحه عضو</a></div>
+                            </div>
+                            <div class="row">
+                                {% for label, value in claim.member.display_fields %}
+                                <div class="col-xl-4 col-md-6 mb-3"><p class="text-muted mb-1">{{ label }}</p><p class="fw-medium mb-0">{{ value }}</p></div>
+                                {% endfor %}
+                                <div class="col-xl-4 col-md-6 mb-3"><p class="text-muted mb-1">تاریخ ایجاد</p><p class="fw-medium mb-0">{{ claim.member.created_at_display }}</p></div>
+                                <div class="col-xl-4 col-md-6 mb-3"><p class="text-muted mb-1">آخرین ویرایش</p><p class="fw-medium mb-0">{{ claim.member.updated_at_display }}</p></div>
+                            </div>
+                            <div class="border-top pt-3">
+                                <h6 class="mb-3">شماره های تماس</h6>
+                                <div class="hstack gap-2 flex-wrap">
+                                    {% for phone in claim.member.phones %}<span class="badge bg-light text-body fs-12">{{ phone.phone_type_label }}: {{ phone.phone_number }}</span>{% empty %}<span class="text-muted">ثبت نشده</span>{% endfor %}
+                                </div>
+                            </div>
+                            <div class="row border-top pt-3 mt-3">
+                                <div class="col-lg-6"><p class="text-muted mb-1">آدرس</p><p class="text-break">{{ claim.member.address|default:"ثبت نشده"|linebreaksbr }}</p></div>
+                                <div class="col-lg-6"><p class="text-muted mb-1">یادداشت عضو</p><p class="text-break">{{ claim.member.notes|default:"ثبت نشده"|linebreaksbr }}</p></div>
+                            </div>
+                        </div>
+
+                        <div class="tab-pane" id="claim-payments" role="tabpanel">
                             <div class="table-responsive">
-                                <table class="table table-borderless mb-0">
+                                <table class="table table-nowrap align-middle mb-0">
+                                    <thead class="table-light"><tr><th>تاریخ پرداخت</th><th>مبلغ (تومان)</th><th>حساب مقصد</th><th>شماره رسید</th><th>وضعیت</th><th>تاریخ ایجاد</th><th>آخرین ویرایش</th><th>یادداشت</th></tr></thead>
                                     <tbody>
-                                        <tr><th>عضو</th><td>{{ claim.member.full_name }}</td></tr>
-                                        <tr><th>کد ملی</th><td>{{ claim.member.national_id|default:"-" }}</td></tr>
-                                        <tr><th>وضعیت</th><td><span class="badge bg-info-subtle text-info">{{ claim.status }}</span></td></tr>
-                                        <tr><th>پرداخت</th><td>{{ claim.total_paid_amount|default:"0" }}</td></tr>
-                                        <tr><th>مانده</th><td>{{ claim.payment_balance|default:"-" }}</td></tr>
+                                        {% for payment in claim.payments %}
+                                        <tr>
+                                            <td>{{ payment.paid_at_display }}</td>
+                                            <td class="fw-medium">{{ payment.amount|floatformat:0 }}</td>
+                                            <td>{{ payment.destination_account|default:"-" }}</td>
+                                            <td>{{ payment.receipt_number|default:"-" }}</td>
+                                            <td><span class="badge bg-{{ payment.status_badge }}-subtle text-{{ payment.status_badge }}">{{ payment.status_label }}</span></td>
+                                            <td>{{ payment.created_at_display }}</td>
+                                            <td>{{ payment.updated_at_display }}</td>
+                                            <td class="text-wrap">{{ payment.notes|default:"-" }}</td>
+                                        </tr>
+                                        {% empty %}<tr><td colspan="8" class="text-center text-muted py-5">پرداختی ثبت نشده است.</td></tr>{% endfor %}
                                     </tbody>
                                 </table>
                             </div>
                         </div>
-                    </div>
-                </div>
 
-                <div class="col-xl-8">
-                    <div class="card">
-                        <div class="card-header">
-                            <h4 class="card-title mb-0">مدارک</h4>
-                        </div>
-                        <div class="card-body">
-                            <div class="row g-3">
-                                {% for key, document in claim.documents.items %}
-                                <div class="col-md-6">
-                                    <div class="border rounded p-3">
-                                        <div class="d-flex align-items-center">
-                                            <div class="avatar-sm flex-shrink-0">
-                                                <span class="avatar-title bg-light text-primary rounded-2 fs-4">
-                                                    <i class="ri-file-text-line"></i>
-                                                </span>
+                        <div class="tab-pane" id="claim-documents" role="tabpanel">
+                            <div class="accordion" id="claim-documents-accordion">
+                                {% for document in claim.document_sections %}
+                                <div class="accordion-item">
+                                    <h2 class="accordion-header" id="document-heading-{{ forloop.counter }}">
+                                        <button class="accordion-button{% if not forloop.first %} collapsed{% endif %}" type="button" data-bs-toggle="collapse" data-bs-target="#document-collapse-{{ forloop.counter }}" aria-expanded="{% if forloop.first %}true{% else %}false{% endif %}">
+                                            <span class="fw-medium">{{ document.label }}</span>
+                                            {% if document.record %}<span class="badge bg-{{ document.record.status_badge }}-subtle text-{{ document.record.status_badge }} ms-2">{{ document.record.status_label }}</span>{% else %}<span class="badge bg-light text-muted ms-2">ثبت نشده</span>{% endif %}
+                                        </button>
+                                    </h2>
+                                    <div id="document-collapse-{{ forloop.counter }}" class="accordion-collapse collapse{% if forloop.first %} show{% endif %}" data-bs-parent="#claim-documents-accordion">
+                                        <div class="accordion-body">
+                                            {% if document.record %}
+                                            <div class="row">
+                                                {% for field in document.record.display_fields %}
+                                                <div class="col-xl-4 col-md-6 mb-3"><p class="text-muted mb-1">{{ field.label }}</p><p class="fw-medium mb-0 text-break">{{ field.value }}</p></div>
+                                                {% endfor %}
                                             </div>
-                                            <div class="flex-grow-1 ms-3">
-                                                <h6 class="mb-1">{{ key }}</h6>
-                                                {% if document %}
-                                                    <p class="text-muted mb-0">{{ document.status }}</p>
-                                                {% else %}
-                                                    <p class="text-muted mb-0">ثبت نشده</p>
-                                                {% endif %}
-                                            </div>
+                                            {% else %}<p class="text-muted mb-0">برای این پرونده مدرکی از این نوع ثبت نشده است.</p>{% endif %}
                                         </div>
                                     </div>
                                 </div>
                                 {% endfor %}
                             </div>
                         </div>
-                    </div>
 
-                    <div class="card">
-                        <div class="card-header">
-                            <h4 class="card-title mb-0">پرداخت ها</h4>
-                        </div>
-                        <div class="card-body">
-                            <div class="table-responsive table-card">
+                        <div class="tab-pane" id="claim-attachments" role="tabpanel">
+                            <div class="table-responsive">
                                 <table class="table table-nowrap align-middle mb-0">
-                                    <thead class="table-light">
-                                        <tr><th>ردیف</th><th>تاریخ</th><th>مبلغ</th><th>رسید</th></tr>
-                                    </thead>
+                                    <thead class="table-light"><tr><th>مرتبط با</th><th>نوع پیوست</th><th>عنوان</th><th>نام فایل اصلی</th><th>بارگذاری توسط</th><th>هش فایل</th><th>تاریخ ایجاد</th><th>آخرین ویرایش</th><th>یادداشت</th><th></th></tr></thead>
                                     <tbody>
-                                        {% for payment in claim.payments %}
+                                        {% for attachment in claim.all_attachments %}
                                         <tr>
-                                            <td>{{ payment.order|default:"-" }}</td>
-                                            <td>{{ payment.paid_at|default:"-" }}</td>
-                                            <td>{{ payment.amount }}</td>
-                                            <td>{{ payment.receipt_number|default:"-" }}</td>
+                                            <td><span class="badge bg-info-subtle text-info">{{ attachment.source_label }}</span></td>
+                                            <td>{{ attachment.attachment_type_label }}</td>
+                                            <td>{{ attachment.title|default:"-" }}</td>
+                                            <td>{{ attachment.original_filename|default:"-" }}</td>
+                                            <td>{{ attachment.uploaded_by|default:"-" }}</td>
+                                            <td><span class="font-monospace small">{{ attachment.sha256|default:"-" }}</span></td>
+                                            <td>{{ attachment.created_at_display }}</td>
+                                            <td>{{ attachment.updated_at_display }}</td>
+                                            <td class="text-wrap">{{ attachment.notes|default:"-" }}</td>
+                                            <td class="text-end">{% if attachment.file_url %}<a href="{{ attachment.file_url }}" class="btn btn-sm btn-soft-primary" target="_blank" title="باز کردن فایل"><i class="ri-external-link-line"></i></a>{% endif %}</td>
                                         </tr>
-                                        {% empty %}
-                                        <tr><td colspan="4" class="text-center text-muted py-4">پرداختی ثبت نشده است</td></tr>
-                                        {% endfor %}
+                                        {% empty %}<tr><td colspan="10" class="text-center text-muted py-5">پیوستی برای پرونده، عضو، مدارک یا پرداخت ها ثبت نشده است.</td></tr>{% endfor %}
                                     </tbody>
                                 </table>
                             </div>
@@ -93,4 +179,3 @@
     {% include "claims_dashboard/velzon/partials/footer.html" %}
 </div>
 {% endblock content %}
-

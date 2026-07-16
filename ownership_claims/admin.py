@@ -320,9 +320,9 @@ class AccountAdmin(admin.ModelAdmin):
 
 @admin.register(Payment)
 class PaymentAdmin(JalaliDateAdminMixin, admin.ModelAdmin):
-    list_display = ("claim", "order", "paid_at_fa", "amount", "destination_account", "receipt_number", "status")
+    list_display = ("claim", "paid_at_fa", "amount", "destination_account", "receipt_number", "status")
     search_fields = ("claim__file_number", "claim__member__first_name", "claim__member__last_name", "receipt_number")
-    list_filter = ("status", "payment_source", "is_apparent_or_fictitious", "is_extra_collected", "destination_account")
+    list_filter = ("status", "destination_account")
     autocomplete_fields = ("claim", "destination_account")
     inlines = (AttachmentInline,)
 

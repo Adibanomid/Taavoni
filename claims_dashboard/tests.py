@@ -44,7 +44,6 @@ class ClaimsDashboardServiceTests(TestCase):
         )
         Payment.objects.create(
             claim=self.claim,
-            order=1,
             amount=Decimal("400000"),
             receipt_number="R-1",
             paid_at=date(2024, 8, 2),
@@ -261,7 +260,7 @@ class ClaimsDashboardEndpointTests(TestCase):
         create_response = self.json_request(
             "post",
             reverse("claims_dashboard:claim_payments_collection", args=[self.claim.pk]),
-            {"order": 1, "paid_at": "2024-08-02", "amount": "400000", "receipt_number": "R-1"},
+            {"paid_at": "2024-08-02", "amount": "400000", "receipt_number": "R-1"},
         )
         self.assertEqual(create_response.status_code, 201)
         payment_id = create_response.json()["id"]
@@ -269,7 +268,7 @@ class ClaimsDashboardEndpointTests(TestCase):
         update_response = self.json_request(
             "patch",
             reverse("claims_dashboard:payment_detail", args=[payment_id]),
-            {"order": 1, "paid_at": "2024-08-02", "amount": "450000", "receipt_number": "R-1"},
+            {"paid_at": "2024-08-02", "amount": "450000", "receipt_number": "R-1"},
         )
         self.assertEqual(update_response.status_code, 200)
         self.assertEqual(Decimal(update_response.json()["amount"]), Decimal("450000"))
@@ -347,7 +346,7 @@ class ClaimsDashboardVelzonShellTests(TestCase):
             land_allocation_reference=self.reference,
             expected_total_price=Decimal("1140000"),
         )
-        Payment.objects.create(claim=self.claim, order=1, amount=Decimal("400000"), receipt_number="R-1")
+        Payment.objects.create(claim=self.claim, amount=Decimal("400000"), receipt_number="R-1")
 
     def assert_velzon_shell(self, response):
         self.assertEqual(response.status_code, 200)
@@ -372,6 +371,12 @@ class ClaimsDashboardVelzonShellTests(TestCase):
         self.assert_velzon_shell(response)
         self.assertContains(response, "C-1")
         self.assertContains(response, "Bahmanpour")
+        self.assertContains(response, "مجموع پرداختی (تومان)")
+        self.assertContains(response, "مانده بدهی (تومان)")
+        self.assertNotContains(response, "0012345678")
+        content = response.content.decode("utf-8")
+        self.assertLess(content.index('id="claim-search"'), content.index('id="claim-status"'))
+        self.assertIn('<th class="text-center">مدارک</th>', content)
 
     def test_claim_detail_page_renders_without_all_documents(self):
         response = self.client.get(reverse("claims_dashboard:claim_page", args=[self.claim.pk]))
@@ -379,6 +384,11 @@ class ClaimsDashboardVelzonShellTests(TestCase):
         self.assert_velzon_shell(response)
         self.assertContains(response, "جزئیات پرونده")
         self.assertContains(response, "ثبت نشده")
+        self.assertContains(response, "شماره شناسنامه")
+        self.assertContains(response, "منشاء اصلی ادعا")
+        self.assertContains(response, "حساب مقصد")
+        self.assertContains(response, "کارت تعاونی")
+        self.assertContains(response, "پیوست ها")
 
     def test_members_page_and_member_detail_render(self):
         members_response = self.client.get(reverse("claims_dashboard:members_page"))
