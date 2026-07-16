@@ -30,6 +30,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'contracts.apps.ContractsConfig',
     'ownership_claims.apps.OwnershipClaimsConfig',
+    'claims_dashboard.apps.ClaimsDashboardConfig',
     'reports',
     'django.contrib.humanize',
 ]

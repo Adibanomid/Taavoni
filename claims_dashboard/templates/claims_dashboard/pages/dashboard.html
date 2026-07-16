@@ -1,0 +1,141 @@
+{% extends "claims_dashboard/velzon/base.html" %}
+
+{% block title %}داشبورد{% endblock title %}
+
+{% block content %}
+<div class="main-content">
+    <div class="page-content">
+        <div class="container-fluid">
+            {% include "claims_dashboard/velzon/partials/page-title.html" with title="داشبورد" %}
+
+            <div class="row">
+                <div class="col-xl-3 col-md-6">
+                    <div class="card card-animate">
+                        <div class="card-body">
+                            <div class="d-flex align-items-center">
+                                <div class="flex-grow-1">
+                                    <p class="text-uppercase fw-medium text-muted mb-0">پرونده های ادعا</p>
+                                </div>
+                                <div class="avatar-sm flex-shrink-0">
+                                    <span class="avatar-title bg-primary-subtle text-primary rounded-2 fs-2">
+                                        <i class="ri-folder-search-line"></i>
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-end justify-content-between mt-4">
+                                <h4 class="fs-22 fw-semibold ff-secondary mb-0">{{ summary.total_claims }}</h4>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-xl-3 col-md-6">
+                    <div class="card card-animate">
+                        <div class="card-body">
+                            <div class="d-flex align-items-center">
+                                <div class="flex-grow-1">
+                                    <p class="text-uppercase fw-medium text-muted mb-0">اعضا</p>
+                                </div>
+                                <div class="avatar-sm flex-shrink-0">
+                                    <span class="avatar-title bg-success-subtle text-success rounded-2 fs-2">
+                                        <i class="ri-team-line"></i>
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-end justify-content-between mt-4">
+                                <h4 class="fs-22 fw-semibold ff-secondary mb-0">{{ summary.total_members }}</h4>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-xl-3 col-md-6">
+                    <div class="card card-animate">
+                        <div class="card-body">
+                            <div class="d-flex align-items-center">
+                                <div class="flex-grow-1">
+                                    <p class="text-uppercase fw-medium text-muted mb-0">نیازمند بررسی</p>
+                                </div>
+                                <div class="avatar-sm flex-shrink-0">
+                                    <span class="avatar-title bg-warning-subtle text-warning rounded-2 fs-2">
+                                        <i class="ri-error-warning-line"></i>
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-end justify-content-between mt-4">
+                                <h4 class="fs-22 fw-semibold ff-secondary mb-0">{{ summary.needs_review_claims }}</h4>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-xl-3 col-md-6">
+                    <div class="card card-animate">
+                        <div class="card-body">
+                            <div class="d-flex align-items-center">
+                                <div class="flex-grow-1">
+                                    <p class="text-uppercase fw-medium text-muted mb-0">بدون پرداخت</p>
+                                </div>
+                                <div class="avatar-sm flex-shrink-0">
+                                    <span class="avatar-title bg-danger-subtle text-danger rounded-2 fs-2">
+                                        <i class="ri-bank-card-line"></i>
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-end justify-content-between mt-4">
+                                <h4 class="fs-22 fw-semibold ff-secondary mb-0">{{ summary.claims_with_no_payment }}</h4>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-xl-6">
+                    <div class="card">
+                        <div class="card-header align-items-center d-flex">
+                            <h4 class="card-title mb-0 flex-grow-1">پوشش مدارک</h4>
+                        </div>
+                        <div class="card-body">
+                            <div class="table-responsive table-card">
+                                <table class="table table-borderless table-centered align-middle table-nowrap mb-0">
+                                    <tbody>
+                                        <tr><td>کارت تعاونی</td><td class="text-end fw-medium">{{ document_coverage.union_card }}</td></tr>
+                                        <tr><td>وکالتنامه</td><td class="text-end fw-medium">{{ document_coverage.power_of_attorney }}</td></tr>
+                                        <tr><td>بنچاق</td><td class="text-end fw-medium">{{ document_coverage.notarial_transfer_deed }}</td></tr>
+                                        <tr><td>سند مالکیت ثبتی</td><td class="text-end fw-medium">{{ document_coverage.registered_ownership_deed }}</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-xl-6">
+                    <div class="card">
+                        <div class="card-header align-items-center d-flex">
+                            <h4 class="card-title mb-0 flex-grow-1">وضعیت ادعاها</h4>
+                        </div>
+                        <div class="card-body">
+                            <div class="table-responsive table-card">
+                                <table class="table table-borderless table-centered align-middle table-nowrap mb-0">
+                                    <tbody>
+                                        {% for row in status_distribution %}
+                                        <tr>
+                                            <td>{{ row.label }}</td>
+                                            <td class="text-end fw-medium">{{ row.count }}</td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% include "claims_dashboard/velzon/partials/footer.html" %}
+</div>
+{% endblock content %}
+

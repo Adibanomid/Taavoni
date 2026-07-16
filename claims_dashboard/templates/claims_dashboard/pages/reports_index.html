@@ -1,0 +1,71 @@
+{% extends "claims_dashboard/velzon/base.html" %}
+
+{% block title %}گزارش ها{% endblock title %}
+
+{% block content %}
+<div class="main-content">
+    <div class="page-content">
+        <div class="container-fluid">
+            {% include "claims_dashboard/velzon/partials/page-title.html" with title="گزارش ها" %}
+
+            <div class="row">
+                <div class="col-xl-4 col-md-6">
+                    <div class="card">
+                        <div class="card-body">
+                            <div class="d-flex">
+                                <div class="avatar-sm">
+                                    <span class="avatar-title bg-warning-subtle text-warning rounded-2 fs-3">
+                                        <i class="ri-file-warning-line"></i>
+                                    </span>
+                                </div>
+                                <div class="flex-grow-1 ms-3">
+                                    <h5 class="card-title">پرونده های دارای نقص مدرک</h5>
+                                    <a href="{% url 'claims_dashboard:missing_documents_report' %}" class="link-primary">دریافت داده گزارش</a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-xl-4 col-md-6">
+                    <div class="card">
+                        <div class="card-body">
+                            <div class="d-flex">
+                                <div class="avatar-sm">
+                                    <span class="avatar-title bg-danger-subtle text-danger rounded-2 fs-3">
+                                        <i class="ri-bank-card-line"></i>
+                                    </span>
+                                </div>
+                                <div class="flex-grow-1 ms-3">
+                                    <h5 class="card-title">پرونده های بدون پرداخت</h5>
+                                    <a href="{% url 'claims_dashboard:missing_payments_report' %}" class="link-primary">دریافت داده گزارش</a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-xl-4 col-md-6">
+                    <div class="card">
+                        <div class="card-body">
+                            <div class="d-flex">
+                                <div class="avatar-sm">
+                                    <span class="avatar-title bg-info-subtle text-info rounded-2 fs-3">
+                                        <i class="ri-file-copy-2-line"></i>
+                                    </span>
+                                </div>
+                                <div class="flex-grow-1 ms-3">
+                                    <h5 class="card-title">شناسه های تکراری</h5>
+                                    <a href="{% url 'claims_dashboard:duplicate_report' %}" class="link-primary">دریافت داده گزارش</a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% include "claims_dashboard/velzon/partials/footer.html" %}
+</div>
+{% endblock content %}
+

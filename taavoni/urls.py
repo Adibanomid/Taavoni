@@ -4,6 +4,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 
 urlpatterns = [
+    path("", include("claims_dashboard.urls")),
     path("admin/reports/", include("reports.urls")),
     
     path("admin/", admin.site.urls),

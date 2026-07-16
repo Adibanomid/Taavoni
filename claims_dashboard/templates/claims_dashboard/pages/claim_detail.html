@@ -1,0 +1,96 @@
+{% extends "claims_dashboard/velzon/base.html" %}
+
+{% block title %}جزئیات پرونده{% endblock title %}
+
+{% block content %}
+<div class="main-content">
+    <div class="page-content">
+        <div class="container-fluid">
+            {% include "claims_dashboard/velzon/partials/page-title.html" with title="جزئیات پرونده" %}
+
+            <div class="row">
+                <div class="col-xl-4">
+                    <div class="card">
+                        <div class="card-body">
+                            <h5 class="card-title mb-3">{{ claim.file_number }}</h5>
+                            <div class="table-responsive">
+                                <table class="table table-borderless mb-0">
+                                    <tbody>
+                                        <tr><th>عضو</th><td>{{ claim.member.full_name }}</td></tr>
+                                        <tr><th>کد ملی</th><td>{{ claim.member.national_id|default:"-" }}</td></tr>
+                                        <tr><th>وضعیت</th><td><span class="badge bg-info-subtle text-info">{{ claim.status }}</span></td></tr>
+                                        <tr><th>پرداخت</th><td>{{ claim.total_paid_amount|default:"0" }}</td></tr>
+                                        <tr><th>مانده</th><td>{{ claim.payment_balance|default:"-" }}</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-xl-8">
+                    <div class="card">
+                        <div class="card-header">
+                            <h4 class="card-title mb-0">مدارک</h4>
+                        </div>
+                        <div class="card-body">
+                            <div class="row g-3">
+                                {% for key, document in claim.documents.items %}
+                                <div class="col-md-6">
+                                    <div class="border rounded p-3">
+                                        <div class="d-flex align-items-center">
+                                            <div class="avatar-sm flex-shrink-0">
+                                                <span class="avatar-title bg-light text-primary rounded-2 fs-4">
+                                                    <i class="ri-file-text-line"></i>
+                                                </span>
+                                            </div>
+                                            <div class="flex-grow-1 ms-3">
+                                                <h6 class="mb-1">{{ key }}</h6>
+                                                {% if document %}
+                                                    <p class="text-muted mb-0">{{ document.status }}</p>
+                                                {% else %}
+                                                    <p class="text-muted mb-0">ثبت نشده</p>
+                                                {% endif %}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <h4 class="card-title mb-0">پرداخت ها</h4>
+                        </div>
+                        <div class="card-body">
+                            <div class="table-responsive table-card">
+                                <table class="table table-nowrap align-middle mb-0">
+                                    <thead class="table-light">
+                                        <tr><th>ردیف</th><th>تاریخ</th><th>مبلغ</th><th>رسید</th></tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for payment in claim.payments %}
+                                        <tr>
+                                            <td>{{ payment.order|default:"-" }}</td>
+                                            <td>{{ payment.paid_at|default:"-" }}</td>
+                                            <td>{{ payment.amount }}</td>
+                                            <td>{{ payment.receipt_number|default:"-" }}</td>
+                                        </tr>
+                                        {% empty %}
+                                        <tr><td colspan="4" class="text-center text-muted py-4">پرداختی ثبت نشده است</td></tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% include "claims_dashboard/velzon/partials/footer.html" %}
+</div>
+{% endblock content %}
+

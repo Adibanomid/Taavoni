@@ -1,0 +1,68 @@
+{% extends "claims_dashboard/velzon/base.html" %}
+
+{% block title %}اعضا{% endblock title %}
+
+{% block content %}
+<div class="main-content">
+    <div class="page-content">
+        <div class="container-fluid">
+            {% include "claims_dashboard/velzon/partials/page-title.html" with title="اعضا" %}
+
+            <div class="card">
+                <div class="card-header align-items-center d-flex">
+                    <h4 class="card-title mb-0 flex-grow-1">فهرست اعضا</h4>
+                    <span class="badge bg-primary-subtle text-primary">{{ pagination.total_items }} عضو</span>
+                </div>
+                <div class="card-body">
+                    <form method="get" class="row g-2 mb-3">
+                        <div class="col-lg-8">
+                            <input type="text" name="q" value="{{ request.GET.q }}" class="form-control" placeholder="جستجو در نام، کد ملی، شماره عضویت یا تلفن">
+                        </div>
+                        <div class="col-lg-2">
+                            <button type="submit" class="btn btn-primary w-100">
+                                <i class="ri-search-line align-bottom me-1"></i>
+                                جستجو
+                            </button>
+                        </div>
+                    </form>
+
+                    <div class="table-responsive table-card">
+                        <table class="table table-nowrap align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>شماره عضویت</th>
+                                    <th>نام</th>
+                                    <th>کد ملی</th>
+                                    <th>تعداد پرونده</th>
+                                    <th>مجموع پرداخت</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for member in members %}
+                                <tr>
+                                    <td class="fw-medium">{{ member.membership_number }}</td>
+                                    <td>{{ member.full_name }}</td>
+                                    <td>{{ member.national_id|default:"-" }}</td>
+                                    <td>{{ member.claim_count }}</td>
+                                    <td>{{ member.total_paid_amount|default:"0" }}</td>
+                                    <td class="text-end">
+                                        <a href="{% url 'claims_dashboard:member_page' member.id %}" class="btn btn-sm btn-soft-primary">
+                                            <i class="ri-eye-line align-bottom"></i>
+                                        </a>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr><td colspan="6" class="text-center text-muted py-4">عضوی یافت نشد</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% include "claims_dashboard/velzon/partials/footer.html" %}
+</div>
+{% endblock content %}
+

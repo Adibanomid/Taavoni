@@ -1,0 +1,91 @@
+{% extends "claims_dashboard/velzon/base.html" %}
+
+{% block title %}پرونده های ادعا{% endblock title %}
+
+{% block content %}
+<div class="main-content">
+    <div class="page-content">
+        <div class="container-fluid">
+            {% include "claims_dashboard/velzon/partials/page-title.html" with title="پرونده های ادعا" %}
+
+            <div class="card">
+                <div class="card-header align-items-center d-flex">
+                    <h4 class="card-title mb-0 flex-grow-1">فهرست پرونده ها</h4>
+                    <div class="flex-shrink-0">
+                        <span class="badge bg-primary-subtle text-primary">{{ pagination.total_items }} رکورد</span>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <form method="get" class="row g-2 mb-3">
+                        <div class="col-lg-6">
+                            <input type="text" name="q" value="{{ request.GET.q }}" class="form-control" placeholder="جستجو در پرونده، عضو، مدرک یا پرداخت">
+                        </div>
+                        <div class="col-lg-2">
+                            <select name="page_size" class="form-select">
+                                <option value="50">50</option>
+                                <option value="100" selected>100</option>
+                                <option value="250">250</option>
+                                <option value="500">500</option>
+                            </select>
+                        </div>
+                        <div class="col-lg-2">
+                            <button type="submit" class="btn btn-primary w-100">
+                                <i class="ri-search-line align-bottom me-1"></i>
+                                جستجو
+                            </button>
+                        </div>
+                    </form>
+
+                    <div class="table-responsive table-card">
+                        <table class="table table-nowrap align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>شماره پرونده</th>
+                                    <th>عضو</th>
+                                    <th>کد ملی</th>
+                                    <th>شناسه تخصیص</th>
+                                    <th>مساحت</th>
+                                    <th>وضعیت</th>
+                                    <th>مدارک</th>
+                                    <th>پرداخت</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for claim in claims %}
+                                <tr>
+                                    <td class="fw-medium">{{ claim.file_number }}</td>
+                                    <td>{{ claim.member.full_name }}</td>
+                                    <td>{{ claim.member.national_id|default:"-" }}</td>
+                                    <td>{% if claim.land_allocation_reference %}{{ claim.land_allocation_reference.code }}{% else %}-{% endif %}</td>
+                                    <td>{{ claim.allocated_area_sqm|default:"-" }}</td>
+                                    <td><span class="badge bg-info-subtle text-info">{{ claim.status }}</span></td>
+                                    <td>
+                                        {% if claim.has_union_card %}<span class="badge bg-success-subtle text-success">کارت</span>{% endif %}
+                                        {% if claim.has_power_of_attorney %}<span class="badge bg-success-subtle text-success">وکالت</span>{% endif %}
+                                        {% if claim.has_notarial_transfer_deed %}<span class="badge bg-success-subtle text-success">بنچاق</span>{% endif %}
+                                        {% if claim.has_registered_ownership_deed %}<span class="badge bg-success-subtle text-success">ثبتی</span>{% endif %}
+                                    </td>
+                                    <td>{{ claim.total_paid_amount|default:"0" }}</td>
+                                    <td class="text-end">
+                                        <a href="{% url 'claims_dashboard:claim_page' claim.id %}" class="btn btn-sm btn-soft-primary">
+                                            <i class="ri-eye-line align-bottom"></i>
+                                        </a>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="9" class="text-center text-muted py-4">رکوردی یافت نشد</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% include "claims_dashboard/velzon/partials/footer.html" %}
+</div>
+{% endblock content %}
+
