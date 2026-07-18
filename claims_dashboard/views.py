@@ -6,6 +6,7 @@ from django.shortcuts import render
 from django.views.decorators.http import require_http_methods
 
 from . import services
+from .dashboard_services import build_dashboard
 
 
 def pagination_context(request, pagination):
@@ -38,9 +39,7 @@ def dashboard_page(request):
         request,
         "claims_dashboard/pages/dashboard.html",
         {
-            "summary": services.dashboard_summary(),
-            "document_coverage": services.document_coverage(),
-            "status_distribution": services.status_distribution(),
+            "dashboard": build_dashboard(request.GET),
         },
     )
 

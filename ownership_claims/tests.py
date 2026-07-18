@@ -1,13 +1,18 @@
+import shutil
+import tempfile
 from datetime import date
 from decimal import Decimal
+from io import StringIO
 
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import FieldDoesNotExist
-from django.test import TestCase
+from django.core.management import call_command
+from django.test import TestCase, override_settings
 
 from .admin import JalaliDateFormField, format_jalali
 from .models import (
     Attachment,
+    Account,
     LandAllocationReference,
     Member,
     NotarialTransferDeed,
@@ -101,3 +106,40 @@ class OwnershipClaimModelTests(TestCase):
 
         self.assertEqual(parsed, date(2024, 8, 2))
         self.assertEqual(format_jalali(parsed), "1403/05/12")
+
+
+class DashboardDemoDataCommandTests(TestCase):
+    def setUp(self):
+        self.media_root = tempfile.mkdtemp(prefix="taavoni-demo-test-")
+        self.settings_override = override_settings(MEDIA_ROOT=self.media_root)
+        self.settings_override.enable()
+        for index in range(1, 4):
+            LandAllocationReference.objects.create(code=f"REF-{index}")
+
+    def tearDown(self):
+        self.settings_override.disable()
+        shutil.rmtree(self.media_root, ignore_errors=True)
+
+    def test_seed_and_clear_demo_data_without_creating_allocation_references(self):
+        output = StringIO()
+        reference_count = LandAllocationReference.objects.count()
+
+        call_command("seed_dashboard_demo", count=20, seed=1234, stdout=output)
+
+        self.assertEqual(LandAllocationReference.objects.count(), reference_count)
+        self.assertEqual(Member.objects.filter(membership_number__startswith="DEMO-M-").count(), 20)
+        self.assertEqual(OwnershipClaim.objects.filter(file_number__startswith="DEMO-C-").count(), 20)
+        self.assertEqual(Account.objects.filter(account_number__startswith="DEMO-ACCOUNT-").count(), 4)
+        self.assertTrue(Payment.objects.filter(claim__file_number__startswith="DEMO-C-").exists())
+        self.assertTrue(UnionCard.objects.filter(claim__file_number__startswith="DEMO-C-").exists())
+        self.assertTrue(PowerOfAttorney.objects.filter(claim__file_number__startswith="DEMO-C-").exists())
+        self.assertTrue(NotarialTransferDeed.objects.filter(claim__file_number__startswith="DEMO-C-").exists())
+        self.assertTrue(RegisteredOwnershipDeed.objects.filter(claim__file_number__startswith="DEMO-C-").exists())
+        self.assertTrue(Attachment.objects.exists())
+
+        call_command("seed_dashboard_demo", clear=True, stdout=output)
+
+        self.assertFalse(Member.objects.filter(membership_number__startswith="DEMO-M-").exists())
+        self.assertFalse(OwnershipClaim.objects.filter(file_number__startswith="DEMO-C-").exists())
+        self.assertFalse(Account.objects.filter(account_number__startswith="DEMO-ACCOUNT-").exists())
+        self.assertEqual(LandAllocationReference.objects.count(), reference_count)

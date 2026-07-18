@@ -19,7 +19,7 @@ from ownership_claims.models import (
     UnionCard,
 )
 
-from . import services
+from . import dashboard_services, services
 
 
 class ClaimsDashboardServiceTests(TestCase):
@@ -176,6 +176,34 @@ class ClaimsDashboardServiceTests(TestCase):
             {"status": OwnershipClaimStatus.NEEDS_REVIEW, "label": OwnershipClaimStatus.NEEDS_REVIEW.label, "count": 1},
             distribution,
         )
+
+    def test_dashboard_builds_all_chart_and_work_queue_contracts(self):
+        dashboard = dashboard_services.build_dashboard({})
+
+        self.assertEqual(dashboard["summary_cards"][0]["value"], 1)
+        self.assertEqual(
+            set(dashboard["charts"]),
+            {
+                "status",
+                "documents",
+                "combinations",
+                "allocations",
+                "financial",
+                "payments",
+                "deed_chain",
+                "attachments",
+                "member_profile",
+            },
+        )
+        self.assertTrue(dashboard["allocation_table"])
+        self.assertTrue(dashboard["priority_rows"])
+
+    def test_dashboard_filters_every_component_from_claim_queryset(self):
+        filtered = dashboard_services.build_dashboard({"status": OwnershipClaimStatus.ACCEPTED})
+
+        self.assertEqual(filtered["summary_cards"][0]["value"], 0)
+        self.assertEqual(filtered["active_filter_count"], 1)
+        self.assertEqual(filtered["priority_rows"], [])
 
     def test_member_list_search_by_phone_and_multiple_claim_filter(self):
         OwnershipClaim.objects.create(file_number="C-2", member=self.member)
@@ -364,6 +392,11 @@ class ClaimsDashboardVelzonShellTests(TestCase):
         self.assert_velzon_shell(response)
         self.assertContains(response, "داشبورد")
         self.assertContains(response, "پرونده های ادعا")
+        self.assertContains(response, "فیلتر سراسری داشبورد")
+        self.assertContains(response, 'id="status-distribution-chart"')
+        self.assertContains(response, 'id="priority-review"', count=1)
+        self.assertContains(response, "velzon/libs/apexcharts/dist/apexcharts.min.js")
+        self.assertContains(response, "claims_dashboard/js/dashboard.js")
 
     def test_claims_page_renders_table_shell(self):
         response = self.client.get(reverse("claims_dashboard:claims_page"))

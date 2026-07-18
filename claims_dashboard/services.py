@@ -220,6 +220,14 @@ def apply_claim_filters(queryset, params):
             has_notarial_transfer_deed=False,
             has_registered_ownership_deed=False,
         )
+    if to_bool(params.get("risk_status")) is True:
+        queryset = queryset.filter(
+            status__in=[
+                OwnershipClaimStatus.SUSPICIOUS,
+                OwnershipClaimStatus.SUSPECTED_FORGERY,
+                OwnershipClaimStatus.CONFIRMED_FORGERY,
+            ]
+        )
     return queryset
 
 
