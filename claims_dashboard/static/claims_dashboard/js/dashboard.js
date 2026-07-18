@@ -68,8 +68,10 @@
         xaxis: { categories: data.documents.categories, labels: { formatter: formatNumber } },
     });
 
+    const allocationChartHeight = Math.max(390, data.allocations.categories.length * 28 + 100);
+
     render("#allocation-claims-chart", {
-        chart: { type: "bar", height: 390 },
+        chart: { type: "bar", height: allocationChartHeight },
         series: [{ name: "تعداد پرونده", data: data.allocations.claims.map(numeric) }],
         colors: [colors.info],
         plotOptions: { bar: { horizontal: true, borderRadius: 3, barHeight: "62%" } },
@@ -78,12 +80,47 @@
     });
 
     render("#allocation-area-chart", {
-        chart: { type: "bar", height: 390 },
+        chart: { type: "bar", height: allocationChartHeight },
         series: [{ name: "مساحت (متر مربع)", data: data.allocations.area.map(numeric) }],
         colors: [colors.success],
         plotOptions: { bar: { horizontal: true, borderRadius: 3, barHeight: "62%" } },
         xaxis: { categories: data.allocations.categories, labels: { formatter: formatNumber } },
         legend: { show: false },
+    });
+
+    render("#allocation-evidence-chart", {
+        chart: { type: "bar", height: 430, stacked: true },
+        series: data.allocation_evidence.series.map(function (series) {
+            return { name: series.name, data: series.values.map(numeric) };
+        }),
+        colors: [colors.primary, colors.info, colors.warning, colors.success],
+        plotOptions: { bar: { horizontal: false, borderRadius: 2, columnWidth: "68%" } },
+        xaxis: {
+            categories: data.allocation_evidence.categories,
+            labels: { rotate: -45, hideOverlappingLabels: false, trim: false },
+        },
+        yaxis: { labels: { formatter: formatNumber }, title: { text: "تعداد مدرک" } },
+        tooltip: { shared: true, intersect: false, y: { formatter: formatNumber } },
+    });
+
+    render("#payment-accounts-chart", {
+        chart: { type: "line", height: 430 },
+        series: [
+            { name: "مبلغ پرداختی", type: "column", data: data.payment_accounts.totals.map(numeric) },
+            { name: "تعداد پرداخت", type: "line", data: data.payment_accounts.counts.map(numeric) },
+        ],
+        colors: [colors.primary, colors.warning],
+        stroke: { width: [0, 3], curve: "smooth" },
+        plotOptions: { bar: { columnWidth: "58%", borderRadius: 3 } },
+        xaxis: {
+            categories: data.payment_accounts.categories,
+            labels: { rotate: -35, hideOverlappingLabels: false, trim: true },
+        },
+        yaxis: [
+            { labels: { formatter: formatNumber }, title: { text: "تومان" } },
+            { opposite: true, labels: { formatter: formatNumber }, title: { text: "تعداد" } },
+        ],
+        tooltip: { shared: true, intersect: false, y: { formatter: formatNumber } },
     });
 
     render("#payment-timeline-chart", {
@@ -150,4 +187,64 @@
         yaxis: { labels: { formatter: formatNumber } },
         legend: { show: false },
     });
+
+    const cityMapElement = document.querySelector("#poa-city-map");
+    if (cityMapElement && data.poa_cities) {
+        if (typeof jsVectorMap === "undefined") {
+            cityMapElement.innerHTML = '<div class="d-flex h-100 align-items-center justify-content-center text-muted">نقشه در دسترس نیست</div>';
+        } else if (!data.poa_cities.markers.length) {
+            cityMapElement.innerHTML = '<div class="d-flex h-100 align-items-center justify-content-center text-muted">داده شهری برای نمایش وجود ندارد</div>';
+        } else {
+            const cityMarkers = data.poa_cities.markers.map(function (marker) {
+                return {
+                    name: marker.name + ": " + formatNumber(marker.count) + " وکالتنامه",
+                    coords: marker.coords,
+                    style: {
+                        initial: {
+                            r: Math.min(15, 5 + Math.sqrt(numeric(marker.count)) * 2),
+                        },
+                    },
+                };
+            });
+
+            new jsVectorMap({
+                map: "world_merc",
+                selector: "#poa-city-map",
+                backgroundColor: "transparent",
+                focusOn: { region: "IR", animate: false },
+                selectedRegions: ["IR"],
+                regionsSelectable: false,
+                zoomOnScroll: false,
+                zoomButtons: true,
+                showTooltip: true,
+                markers: cityMarkers,
+                regionStyle: {
+                    initial: {
+                        fill: "#e9ebec",
+                        fillOpacity: 1,
+                        stroke: "#ffffff",
+                        strokeWidth: 0.6,
+                    },
+                    hover: { fill: "#d6dae0", cursor: "default" },
+                    selected: { fill: colors.primary },
+                    selectedHover: { fill: colors.primary },
+                },
+                markerStyle: {
+                    initial: {
+                        fill: colors.danger,
+                        fillOpacity: 0.92,
+                        stroke: "#ffffff",
+                        strokeWidth: 3,
+                        strokeOpacity: 0.7,
+                    },
+                    hover: { fill: colors.warning, cursor: "pointer" },
+                },
+                onRegionTooltipShow: function (_event, tooltip, code) {
+                    if (code === "IR") {
+                        tooltip.text("ایران");
+                    }
+                },
+            });
+        }
+    }
 })();

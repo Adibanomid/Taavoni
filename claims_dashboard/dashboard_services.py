@@ -4,8 +4,10 @@ from decimal import Decimal
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Count
+from django.urls import reverse
 
 from ownership_claims.models import (
+    Account,
     Attachment,
     Member,
     MemberPhone,
@@ -27,6 +29,50 @@ SUSPICIOUS_STATUSES = {
     OwnershipClaimStatus.SUSPECTED_FORGERY,
     OwnershipClaimStatus.CONFIRMED_FORGERY,
 }
+
+IRAN_CITY_LOCATIONS = {
+    "اراک": (34.0917, 49.6892),
+    "اردبیل": (38.2498, 48.2933),
+    "ارومیه": (37.5527, 45.0761),
+    "اصفهان": (32.6546, 51.6680),
+    "اهواز": (31.3183, 48.6706),
+    "ایلام": (33.6374, 46.4227),
+    "بجنورد": (37.4747, 57.3290),
+    "بندرعباس": (27.1832, 56.2666),
+    "بوشهر": (28.9234, 50.8203),
+    "بیرجند": (32.8649, 59.2262),
+    "تبریز": (38.0800, 46.2919),
+    "تهران": (35.6892, 51.3890),
+    "خرم آباد": (33.4878, 48.3558),
+    "رشت": (37.2808, 49.5832),
+    "زاهدان": (29.4963, 60.8629),
+    "زنجان": (36.6736, 48.4787),
+    "ساری": (36.5633, 53.0601),
+    "سمنان": (35.5769, 53.3921),
+    "سنندج": (35.3219, 46.9862),
+    "شهرکرد": (32.3256, 50.8644),
+    "شیراز": (29.5918, 52.5837),
+    "قزوین": (36.2688, 50.0041),
+    "قم": (34.6416, 50.8746),
+    "کرج": (35.8400, 50.9391),
+    "کرمان": (30.2839, 57.0834),
+    "کرمانشاه": (34.3142, 47.0650),
+    "گرگان": (36.8427, 54.4439),
+    "مشهد": (36.2605, 59.6168),
+    "همدان": (34.7989, 48.5150),
+    "یاسوج": (30.6682, 51.5879),
+    "یزد": (31.8974, 54.3569),
+}
+
+
+def normalize_city_name(value):
+    return " ".join(
+        (value or "")
+        .replace("ي", "ی")
+        .replace("ك", "ک")
+        .replace("\u200c", " ")
+        .split()
+    )
 
 
 def related_or_none(instance, related_name):
@@ -177,6 +223,40 @@ def build_dashboard(params):
     notarial_deeds = list(NotarialTransferDeed.objects.filter(claim_id__in=claim_ids))
     registered_deeds = list(RegisteredOwnershipDeed.objects.filter(claim_id__in=claim_ids))
 
+    poa_city_counts = defaultdict(int)
+    poas_without_city = 0
+    for power_of_attorney in powers_of_attorney:
+        city = normalize_city_name(power_of_attorney.notary_city)
+        if city:
+            poa_city_counts[city] += 1
+        else:
+            poas_without_city += 1
+
+    poa_city_rows = [
+        {
+            "name": city,
+            "count": count,
+            "mapped": city in IRAN_CITY_LOCATIONS,
+        }
+        for city, count in sorted(poa_city_counts.items(), key=lambda item: (-item[1], item[0]))
+    ]
+    poa_city_markers = [
+        {
+            "name": row["name"],
+            "count": row["count"],
+            "coords": list(IRAN_CITY_LOCATIONS[row["name"]]),
+        }
+        for row in poa_city_rows
+        if row["mapped"]
+    ]
+    poa_city_map = {
+        "markers": poa_city_markers,
+        "top_cities": poa_city_rows[:10],
+        "with_city": sum(poa_city_counts.values()),
+        "without_city": poas_without_city,
+        "unmapped": sum(row["count"] for row in poa_city_rows if not row["mapped"]),
+    }
+
     total_claims = len(claims)
     total_paid = sum((Decimal(claim.computed_total_paid_amount or 0) for claim in claims), Decimal("0"))
     total_expected = sum(
@@ -205,15 +285,18 @@ def build_dashboard(params):
     suspicious_claims = sum(1 for claim in claims if claim.status in SUSPICIOUS_STATUSES)
     needs_review_claims = sum(1 for claim in claims if claim.status == OwnershipClaimStatus.NEEDS_REVIEW)
 
+    claims_url = reverse("claims_dashboard:claims_page")
+    members_url = reverse("claims_dashboard:members_page")
+
     summary_cards = [
-        {"label": "پرونده‌های ادعا", "value": total_claims, "icon": "ri-folder-search-line", "color": "primary", "query": ""},
-        {"label": "اعضای مرتبط", "value": len(members), "icon": "ri-team-line", "color": "info", "query": ""},
-        {"label": "نیازمند بررسی", "value": needs_review_claims, "icon": "ri-search-eye-line", "color": "warning", "query": "status=needs_review"},
-        {"label": "مشکوک یا جعل", "value": suspicious_claims, "icon": "ri-alarm-warning-line", "color": "danger", "query": "risk_status=true"},
-        {"label": "فاقد هرگونه مدرک", "value": claims_without_documents, "icon": "ri-file-warning-line", "color": "warning", "query": "missing_all_documents=true"},
-        {"label": "فاقد پرداخت", "value": claims_without_payment, "icon": "ri-bank-card-line", "color": "danger", "query": "has_payment=false"},
-        {"label": "مجموع مساحت ادعاشده", "value": as_int(total_area), "suffix": "متر مربع", "icon": "ri-ruler-2-line", "color": "success", "query": ""},
-        {"label": "مجموع پرداختی", "value": as_int(total_paid), "suffix": "تومان", "icon": "ri-money-dollar-circle-line", "color": "success", "query": "has_payment=true"},
+        {"label": "پرونده‌های ادعا", "value": total_claims, "icon": "ri-file-search-line", "color": "primary", "href": claims_url, "create_url": f"{claims_url}new/", "create_label": "ساخت پرونده جدید"},
+        {"label": "اعضای مرتبط", "value": len(members), "icon": "ri-team-line", "color": "info", "href": members_url, "create_url": f"{members_url}new/", "create_label": "ساخت عضو جدید"},
+        {"label": "نیازمند بررسی", "value": needs_review_claims, "icon": "ri-search-eye-line", "color": "warning", "href": f"{claims_url}?status=needs_review"},
+        {"label": "مشکوک یا جعل", "value": suspicious_claims, "icon": "ri-alarm-warning-line", "color": "danger", "href": f"{claims_url}?risk_status=true"},
+        {"label": "فاقد هرگونه مدرک", "value": claims_without_documents, "icon": "ri-file-warning-line", "color": "warning", "href": f"{claims_url}?missing_all_documents=true"},
+        {"label": "فاقد پرداخت", "value": claims_without_payment, "icon": "ri-bank-card-line", "color": "danger", "href": f"{claims_url}?has_payment=false"},
+        {"label": "مجموع مساحت ادعاشده", "value": as_int(total_area), "suffix": "متر مربع", "icon": "ri-ruler-2-line", "color": "success", "href": claims_url},
+        {"label": "مجموع پرداختی", "value": as_int(total_paid), "suffix": "تومان", "icon": "ri-money-dollar-circle-line", "color": "secondary", "href": f"{claims_url}?has_payment=true"},
     ]
     financial_cards = [
         {"label": "قیمت مورد انتظار", "value": as_int(total_expected), "suffix": "تومان", "color": "primary"},
@@ -257,7 +340,7 @@ def build_dashboard(params):
         code = claim.land_allocation_reference.code if claim.land_allocation_reference else "فاقد شناسه"
         row = allocation_rows.setdefault(
             code,
-            {"code": code, "claim_count": 0, "area": Decimal("0"), "paid": Decimal("0"), "expected": Decimal("0"), "debt": Decimal("0"), "suspicious": 0, "missing_documents": 0},
+            {"code": code, "claim_count": 0, "area": Decimal("0"), "paid": Decimal("0"), "expected": Decimal("0"), "debt": Decimal("0"), "suspicious": 0, "missing_documents": 0, "card_count": 0, "poa_count": 0, "notarial_deed_count": 0, "registered_deed_count": 0},
         )
         row["claim_count"] += 1
         row["area"] += Decimal(claim.allocated_area_sqm or 0)
@@ -269,16 +352,29 @@ def build_dashboard(params):
             row["suspicious"] += 1
         if not any(document_flags(claim)):
             row["missing_documents"] += 1
+        row["card_count"] += int(claim.has_union_card)
+        row["poa_count"] += int(claim.has_power_of_attorney)
+        row["notarial_deed_count"] += int(claim.has_notarial_transfer_deed)
+        row["registered_deed_count"] += int(claim.has_registered_ownership_deed)
 
     allocation_table = sorted(allocation_rows.values(), key=lambda row: (-row["claim_count"], row["code"]))
     for row in allocation_table:
         for key in ("area", "paid", "expected", "debt"):
             row[key] = as_int(row[key])
-    allocation_chart_rows = allocation_table[:12]
+    allocation_chart_rows = allocation_table
     allocation_chart = {
         "categories": [row["code"] for row in allocation_chart_rows],
         "claims": [row["claim_count"] for row in allocation_chart_rows],
         "area": [row["area"] for row in allocation_chart_rows],
+    }
+    allocation_evidence_chart = {
+        "categories": [row["code"] for row in allocation_chart_rows],
+        "series": [
+            {"name": "کارت تعاونی", "values": [row["card_count"] for row in allocation_chart_rows]},
+            {"name": "وکالتنامه", "values": [row["poa_count"] for row in allocation_chart_rows]},
+            {"name": "بنچاق", "values": [row["notarial_deed_count"] for row in allocation_chart_rows]},
+            {"name": "سند مالکیت ثبتی", "values": [row["registered_deed_count"] for row in allocation_chart_rows]},
+        ],
     }
     financial_chart_rows = sorted(allocation_table, key=lambda row: -row["debt"])[:10]
     financial_chart = {
@@ -305,6 +401,31 @@ def build_dashboard(params):
         "categories": [f"{year:04d}/{month:02d}" for year, month in timeline_keys],
         "totals": [as_int(payment_months[key]["total"]) for key in timeline_keys],
         "counts": [payment_months[key]["count"] for key in timeline_keys],
+    }
+
+    account_totals = defaultdict(lambda: {"total": Decimal("0"), "count": 0})
+    for payment in payments:
+        account_totals[payment.destination_account_id]["total"] += Decimal(payment.amount)
+        account_totals[payment.destination_account_id]["count"] += 1
+    payment_account_rows = []
+    for account in Account.objects.order_by("bank_name", "account_name", "pk"):
+        label = " - ".join(part for part in (account.bank_name, account.account_name) if part)
+        values = account_totals[account.pk]
+        payment_account_rows.append(
+            {"label": label or str(account), "total": as_int(values["total"]), "count": values["count"]}
+        )
+    if account_totals[None]["count"]:
+        payment_account_rows.append(
+            {
+                "label": "فاقد حساب مقصد",
+                "total": as_int(account_totals[None]["total"]),
+                "count": account_totals[None]["count"],
+            }
+        )
+    payment_accounts_chart = {
+        "categories": [row["label"] for row in payment_account_rows],
+        "totals": [row["total"] for row in payment_account_rows],
+        "counts": [row["count"] for row in payment_account_rows],
     }
 
     match_counts = defaultdict(int)
@@ -402,11 +523,14 @@ def build_dashboard(params):
             "documents": document_chart,
             "combinations": combination_chart,
             "allocations": allocation_chart,
+            "allocation_evidence": allocation_evidence_chart,
             "financial": financial_chart,
             "payments": payment_timeline,
+            "payment_accounts": payment_accounts_chart,
             "deed_chain": deed_chain_chart,
             "attachments": attachment_chart,
             "member_profile": member_profile_chart,
+            "poa_cities": poa_city_map,
         },
         "allocation_table": allocation_table,
         "attachment_coverage": attachment_coverage,

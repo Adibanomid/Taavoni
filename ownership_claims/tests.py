@@ -133,6 +133,14 @@ class DashboardDemoDataCommandTests(TestCase):
         self.assertTrue(Payment.objects.filter(claim__file_number__startswith="DEMO-C-").exists())
         self.assertTrue(UnionCard.objects.filter(claim__file_number__startswith="DEMO-C-").exists())
         self.assertTrue(PowerOfAttorney.objects.filter(claim__file_number__startswith="DEMO-C-").exists())
+        self.assertGreater(
+            PowerOfAttorney.objects.filter(claim__file_number__startswith="DEMO-C-")
+            .exclude(notary_city="")
+            .values("notary_city")
+            .distinct()
+            .count(),
+            5,
+        )
         self.assertTrue(NotarialTransferDeed.objects.filter(claim__file_number__startswith="DEMO-C-").exists())
         self.assertTrue(RegisteredOwnershipDeed.objects.filter(claim__file_number__startswith="DEMO-C-").exists())
         self.assertTrue(Attachment.objects.exists())

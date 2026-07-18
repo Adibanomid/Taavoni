@@ -7,6 +7,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from ownership_claims.models import (
+    Account,
     LandAllocationReference,
     Member,
     MemberPhone,
@@ -42,11 +43,14 @@ class ClaimsDashboardServiceTests(TestCase):
             status=OwnershipClaimStatus.NEEDS_REVIEW,
             expected_total_price=Decimal("1140000"),
         )
+        self.account = Account.objects.create(account_name="حساب اصلی", bank_name="بانک ملت")
+        self.empty_account = Account.objects.create(account_name="حساب بدون پرداخت", bank_name="بانک ملی")
         Payment.objects.create(
             claim=self.claim,
             amount=Decimal("400000"),
             receipt_number="R-1",
             paid_at=date(2024, 8, 2),
+            destination_account=self.account,
         )
         UnionCard.objects.create(claim=self.claim, card_number="CARD-1")
         PowerOfAttorney.objects.create(
@@ -54,6 +58,7 @@ class ClaimsDashboardServiceTests(TestCase):
             principal_name="Union",
             attorney_name="Ahmad Bahmanpour",
             poa_number="97946",
+            notary_city="تهران",
         )
 
     def test_claim_list_search_filter_sort_and_pagination(self):
@@ -181,6 +186,7 @@ class ClaimsDashboardServiceTests(TestCase):
         dashboard = dashboard_services.build_dashboard({})
 
         self.assertEqual(dashboard["summary_cards"][0]["value"], 1)
+        self.assertEqual(dashboard["summary_cards"][-1]["color"], "secondary")
         self.assertEqual(
             set(dashboard["charts"]),
             {
@@ -188,15 +194,31 @@ class ClaimsDashboardServiceTests(TestCase):
                 "documents",
                 "combinations",
                 "allocations",
+                "allocation_evidence",
                 "financial",
                 "payments",
+                "payment_accounts",
                 "deed_chain",
                 "attachments",
                 "member_profile",
+                "poa_cities",
             },
+        )
+        self.assertEqual(
+            dashboard["charts"]["poa_cities"]["markers"],
+            [{"name": "تهران", "count": 1, "coords": [35.6892, 51.389]}],
         )
         self.assertTrue(dashboard["allocation_table"])
         self.assertTrue(dashboard["priority_rows"])
+        self.assertEqual(
+            dashboard["charts"]["payment_accounts"]["categories"],
+            ["بانک ملت - حساب اصلی", "بانک ملی - حساب بدون پرداخت"],
+        )
+        self.assertEqual(dashboard["charts"]["payment_accounts"]["totals"], [400000, 0])
+        self.assertEqual(
+            [series["values"] for series in dashboard["charts"]["allocation_evidence"]["series"]],
+            [[1], [1], [0], [0]],
+        )
 
     def test_dashboard_filters_every_component_from_claim_queryset(self):
         filtered = dashboard_services.build_dashboard({"status": OwnershipClaimStatus.ACCEPTED})
@@ -204,6 +226,20 @@ class ClaimsDashboardServiceTests(TestCase):
         self.assertEqual(filtered["summary_cards"][0]["value"], 0)
         self.assertEqual(filtered["active_filter_count"], 1)
         self.assertEqual(filtered["priority_rows"], [])
+
+    def test_dashboard_allocation_charts_do_not_truncate_references(self):
+        for index in range(2, 16):
+            reference = LandAllocationReference.objects.create(code=f"REF-{index:02d}")
+            OwnershipClaim.objects.create(
+                file_number=f"C-{index}",
+                member=self.member,
+                land_allocation_reference=reference,
+            )
+
+        dashboard = dashboard_services.build_dashboard({})
+
+        self.assertEqual(len(dashboard["charts"]["allocations"]["categories"]), 15)
+        self.assertEqual(len(dashboard["charts"]["allocation_evidence"]["categories"]), 15)
 
     def test_member_list_search_by_phone_and_multiple_claim_filter(self):
         OwnershipClaim.objects.create(file_number="C-2", member=self.member)
@@ -394,9 +430,28 @@ class ClaimsDashboardVelzonShellTests(TestCase):
         self.assertContains(response, "پرونده های ادعا")
         self.assertContains(response, "فیلتر سراسری داشبورد")
         self.assertContains(response, 'id="status-distribution-chart"')
+        self.assertContains(response, 'id="allocation-evidence-chart"')
+        self.assertContains(response, 'id="payment-accounts-chart"')
+        self.assertContains(response, 'id="poa-city-map"')
         self.assertContains(response, 'id="priority-review"', count=1)
         self.assertContains(response, "velzon/libs/apexcharts/dist/apexcharts.min.js")
+        self.assertContains(response, "velzon/libs/jsvectormap/dist/jsvectormap.min.js")
+        self.assertContains(response, "velzon/libs/jsvectormap/dist/maps/world-merc.js")
         self.assertContains(response, "claims_dashboard/js/dashboard.js")
+        self.assertContains(response, 'href="/claims/new/"')
+        self.assertContains(response, 'href="/members/new/"')
+        self.assertContains(response, "ساخت پرونده جدید")
+        self.assertContains(response, "ساخت عضو جدید")
+        self.assertContains(response, "btn btn-sm btn-soft-primary fs-12 w-100")
+        self.assertContains(response, "btn btn-sm btn-soft-info fs-12 w-100")
+        self.assertContains(response, "card-height-60 bg-primary-subtle")
+        self.assertContains(response, 'id="dashboard-summary"')
+        self.assertContains(response, 'id="dashboard-global-filters" class="collapse show"')
+        self.assertContains(response, 'data-bs-target="#dashboard-global-filters"')
+        content = response.content.decode()
+        self.assertLess(content.index('id="dashboard-summary"'), content.index('id="dashboard-global-filters"'))
+        self.assertContains(response, "ri-file-search-line")
+        self.assertNotContains(response, "ri-folder-search-line")
 
     def test_claims_page_renders_table_shell(self):
         response = self.client.get(reverse("claims_dashboard:claims_page"))

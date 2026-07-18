@@ -3,19 +3,55 @@
 
 {% block title %}داشبورد{% endblock title %}
 
+{% block extra_css %}
+<link href="{% static 'velzon/libs/jsvectormap/dist/jsvectormap.min.css' %}" rel="stylesheet" type="text/css">
+<style>
+    #dashboard-filter-toggle .filter-toggle-collapsed {
+        display: none;
+    }
+
+    #dashboard-filter-toggle.collapsed .filter-toggle-expanded {
+        display: none;
+    }
+
+    #dashboard-filter-toggle.collapsed .filter-toggle-collapsed {
+        display: inline-block;
+    }
+</style>
+{% endblock extra_css %}
+
 {% block content %}
 <div class="main-content">
     <div class="page-content">
         <div class="container-fluid">
             {% include "claims_dashboard/velzon/partials/page-title.html" with title="داشبورد بررسی ادعاها" %}
 
+            <section id="dashboard-summary" aria-label="خلاصه وضعیت">
+                {% include "claims_dashboard/partials/dashboard/summary.html" %}
+            </section>
+
             <div class="card">
                 <div class="card-header border-0 d-flex align-items-center">
                     <h4 class="card-title mb-0 flex-grow-1">فیلتر سراسری داشبورد</h4>
-                    {% if dashboard.active_filter_count %}<span class="badge bg-primary-subtle text-primary">{{ dashboard.active_filter_count }} فیلتر فعال</span>{% endif %}
+                    {% if dashboard.active_filter_count %}<span class="badge bg-primary-subtle text-primary me-2">{{ dashboard.active_filter_count }} فیلتر فعال</span>{% endif %}
+                    <button
+                        id="dashboard-filter-toggle"
+                        class="btn btn-sm btn-soft-primary"
+                        type="button"
+                        data-bs-toggle="collapse"
+                        data-bs-target="#dashboard-global-filters"
+                        aria-expanded="true"
+                        aria-controls="dashboard-global-filters"
+                        aria-label="باز و بسته کردن فیلترها"
+                        title="باز و بسته کردن فیلترها"
+                    >
+                        <i class="ri-arrow-up-s-line filter-toggle-expanded"></i>
+                        <i class="ri-arrow-down-s-line filter-toggle-collapsed"></i>
+                    </button>
                 </div>
-                <div class="card-body border border-dashed border-end-0 border-start-0">
-                    <form method="get" class="row g-3 align-items-end">
+                <div id="dashboard-global-filters" class="collapse show">
+                    <div class="card-body border border-dashed border-end-0 border-start-0">
+                        <form method="get" class="row g-3 align-items-end">
                         <div class="col-xl-3 col-lg-6">
                             <label for="dashboard-search" class="form-label">جستجو</label>
                             <div class="search-box">
@@ -88,11 +124,11 @@
                             <button type="submit" class="btn btn-primary flex-grow-1"><i class="ri-filter-3-line align-bottom me-1"></i> اعمال</button>
                             <a href="{% url 'claims_dashboard:dashboard_page' %}" class="btn btn-light" title="پاک کردن فیلترها"><i class="ri-refresh-line"></i></a>
                         </div>
-                    </form>
+                        </form>
+                    </div>
                 </div>
             </div>
 
-            {% include "claims_dashboard/partials/dashboard/summary.html" %}
             {% include "claims_dashboard/partials/dashboard/charts.html" %}
             {% include "claims_dashboard/partials/dashboard/tables.html" %}
         </div>
@@ -105,5 +141,7 @@
 
 {% block extra_js %}
 <script src="{% static 'velzon/libs/apexcharts/dist/apexcharts.min.js' %}"></script>
+<script src="{% static 'velzon/libs/jsvectormap/dist/jsvectormap.min.js' %}"></script>
+<script src="{% static 'velzon/libs/jsvectormap/dist/maps/world-merc.js' %}"></script>
 <script src="{% static 'claims_dashboard/js/dashboard.js' %}"></script>
 {% endblock extra_js %}

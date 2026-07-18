@@ -28,6 +28,28 @@ from ownership_claims.models import (
 
 DEMO_PREFIX = "DEMO-"
 DEMO_ACCOUNT_PREFIX = "DEMO-ACCOUNT-"
+IRAN_MAJOR_CITIES = (
+    "تهران",
+    "مشهد",
+    "اصفهان",
+    "شیراز",
+    "تبریز",
+    "کرج",
+    "قم",
+    "اهواز",
+    "کرمانشاه",
+    "رشت",
+    "ارومیه",
+    "زاهدان",
+    "کرمان",
+    "یزد",
+    "بندرعباس",
+    "همدان",
+    "ساری",
+    "قزوین",
+    "اردبیل",
+    "سنندج",
+)
 PLACEHOLDER_PNG = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUB"
     "AScY42YAAAAASUVORK5CYII="
@@ -289,7 +311,7 @@ class Command(BaseCommand):
                     poa_number=f"{97000 + duplicate_number}",
                     poa_serial=f"{220000 + (duplicate_number if index % 27 else duplicate_number - 1)}",
                     notary_office_number=str([95, 117, 224, 319][index % 4]),
-                    notary_city=["تهران", "کرج", "شهریار"][index % 3],
+                    notary_city=IRAN_MAJOR_CITIES[(index * 7) % len(IRAN_MAJOR_CITIES)],
                 )
             )
 
