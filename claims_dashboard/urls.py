@@ -16,6 +16,26 @@ urlpatterns = [
     path("members/new/", views.member_create_page, name="member_create_page"),
     path("members/<int:pk>/delete/", views.member_delete_page, name="member_delete_page"),
     path("members/<int:pk>/", views.member_page, name="member_page"),
+    path("accounts/", views.accounts_page, name="accounts_page"),
+    path("accounts/new/", views.account_create_page, name="account_create_page"),
+    path("accounts/<int:pk>/edit/", views.account_edit_page, name="account_edit_page"),
+    path("accounts/<int:pk>/delete/", views.account_delete_page, name="account_delete_page"),
+    path("allocation-references/", views.allocation_references_page, name="allocation_references_page"),
+    path(
+        "allocation-references/new/",
+        views.allocation_reference_create_page,
+        name="allocation_reference_create_page",
+    ),
+    path(
+        "allocation-references/<int:pk>/edit/",
+        views.allocation_reference_edit_page,
+        name="allocation_reference_edit_page",
+    ),
+    path(
+        "allocation-references/<int:pk>/delete/",
+        views.allocation_reference_delete_page,
+        name="allocation_reference_delete_page",
+    ),
     path("reports/", views.reports_page, name="reports_page"),
     path("api/dashboard/summary/", views.dashboard_summary, name="dashboard_summary"),
     path(

@@ -4,9 +4,10 @@ from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
-from ownership_claims.models import Member, OwnershipClaim
+from ownership_claims.models import Account, LandAllocationReference, Member, OwnershipClaim
 
 from . import services
 from .authoring_forms import ClaimAuthoringBundle, MemberAuthoringBundle
@@ -18,6 +19,16 @@ from .authoring_services import (
 )
 from .dashboard_services import build_dashboard
 from .deletion_services import DeletionBlockedError, delete_claim_aggregate, delete_member_aggregate
+from .lookup_forms import AccountManagementForm, AllocationReferenceManagementForm
+from .lookup_services import (
+    LookupDeletionBlockedError,
+    delete_account,
+    delete_allocation_reference,
+    get_account,
+    get_allocation_reference,
+    list_accounts,
+    list_allocation_references,
+)
 
 
 def pagination_context(request, pagination):
@@ -220,6 +231,147 @@ def member_delete_page(request, pk):
 
     messages.success(request, "عضو، شماره‌های تماس و پیوست‌های وابسته به‌طور کامل حذف شدند.")
     return redirect("claims_dashboard:members_page")
+
+
+@staff_member_required
+@require_http_methods(["GET"])
+def accounts_page(request):
+    data = list_accounts(request.GET)
+    return render(
+        request,
+        "claims_dashboard/pages/accounts_list.html",
+        {
+            "accounts": data["items"],
+            "pagination": pagination_context(request, data["pagination"]),
+            "account_types": Account.AccountType.choices,
+        },
+    )
+
+
+@staff_member_required
+@require_http_methods(["GET", "POST"])
+def account_create_page(request):
+    form = AccountManagementForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        account = form.save()
+        messages.success(request, "حساب مقصد جدید با موفقیت ثبت شد.")
+        return redirect("claims_dashboard:account_edit_page", pk=account.pk)
+    return render(
+        request,
+        "claims_dashboard/pages/lookup_form.html",
+        {
+            "form": form,
+            "page_title": "ساخت حساب مقصد جدید",
+            "page_icon": "ri-bank-line",
+            "submit_label": "ثبت حساب",
+            "cancel_url": reverse("claims_dashboard:accounts_page"),
+        },
+    )
+
+
+@staff_member_required
+@require_http_methods(["GET", "POST"])
+def account_edit_page(request, pk):
+    account = get_account(pk)
+    form = AccountManagementForm(request.POST or None, instance=account)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "اطلاعات حساب مقصد با موفقیت ویرایش شد.")
+        return redirect("claims_dashboard:account_edit_page", pk=account.pk)
+    return render(
+        request,
+        "claims_dashboard/pages/lookup_form.html",
+        {
+            "form": form,
+            "page_title": f"ویرایش حساب {account.account_name}",
+            "page_icon": "ri-bank-line",
+            "submit_label": "ذخیره تغییرات",
+            "cancel_url": reverse("claims_dashboard:accounts_page"),
+        },
+    )
+
+
+@staff_member_required
+@require_http_methods(["POST"])
+def account_delete_page(request, pk):
+    account = get_account(pk)
+    try:
+        delete_account(account)
+    except LookupDeletionBlockedError as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(request, "حساب مقصد با موفقیت حذف شد.")
+    return redirect("claims_dashboard:accounts_page")
+
+
+@staff_member_required
+@require_http_methods(["GET"])
+def allocation_references_page(request):
+    data = list_allocation_references(request.GET)
+    return render(
+        request,
+        "claims_dashboard/pages/allocation_references_list.html",
+        {
+            "references": data["items"],
+            "pagination": pagination_context(request, data["pagination"]),
+        },
+    )
+
+
+@staff_member_required
+@require_http_methods(["GET", "POST"])
+def allocation_reference_create_page(request):
+    form = AllocationReferenceManagementForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        reference = form.save()
+        messages.success(request, "شناسه تخصیص زمین جدید با موفقیت ثبت شد.")
+        return redirect("claims_dashboard:allocation_reference_edit_page", pk=reference.pk)
+    return render(
+        request,
+        "claims_dashboard/pages/lookup_form.html",
+        {
+            "form": form,
+            "page_title": "ساخت شناسه تخصیص زمین",
+            "page_icon": "ri-map-2-line",
+            "submit_label": "ثبت شناسه تخصیص",
+            "cancel_url": reverse("claims_dashboard:allocation_references_page"),
+        },
+    )
+
+
+@staff_member_required
+@require_http_methods(["GET", "POST"])
+def allocation_reference_edit_page(request, pk):
+    reference = get_allocation_reference(pk)
+    form = AllocationReferenceManagementForm(request.POST or None, instance=reference)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "شناسه تخصیص زمین با موفقیت ویرایش شد.")
+        return redirect("claims_dashboard:allocation_reference_edit_page", pk=reference.pk)
+    return render(
+        request,
+        "claims_dashboard/pages/lookup_form.html",
+        {
+            "form": form,
+            "page_title": f"ویرایش شناسه تخصیص {reference.code}",
+            "page_icon": "ri-map-2-line",
+            "submit_label": "ذخیره تغییرات",
+            "cancel_url": reverse("claims_dashboard:allocation_references_page"),
+        },
+    )
+
+
+@staff_member_required
+@require_http_methods(["POST"])
+def allocation_reference_delete_page(request, pk):
+    reference = get_allocation_reference(pk)
+    try:
+        delete_allocation_reference(reference)
+    except LookupDeletionBlockedError as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(request, "شناسه تخصیص زمین با موفقیت حذف شد.")
+    return redirect("claims_dashboard:allocation_references_page")
 
 
 @staff_member_required

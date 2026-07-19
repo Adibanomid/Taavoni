@@ -1,0 +1,91 @@
+{% extends "claims_dashboard/velzon/base.html" %}
+{% load static claims_format %}
+
+{% block title %}حساب‌های مقصد{% endblock title %}
+
+{% block extra_css %}<link href="{% static 'claims_dashboard/css/lookup-management.css' %}" rel="stylesheet" type="text/css">{% endblock extra_css %}
+
+{% block content %}
+<div class="main-content">
+    <div class="page-content">
+        <div class="container-fluid">
+            {% include "claims_dashboard/velzon/partials/page-title.html" with title="حساب‌های مقصد" %}
+
+            <div class="card">
+                <div class="card-header align-items-center d-flex gap-2">
+                    <h4 class="card-title mb-0 flex-grow-1">فهرست حساب‌های مقصد</h4>
+                    <span class="badge bg-primary-subtle text-primary">{{ pagination.total_items|persian_value }} حساب</span>
+                    <a href="{% url 'claims_dashboard:account_create_page' %}" class="btn btn-sm btn-primary">
+                        <i class="ri-add-line align-bottom me-1"></i> حساب جدید
+                    </a>
+                </div>
+                <div class="card-body border-bottom">
+                    <form method="get" class="row g-2 align-items-end">
+                        <div class="col-xl-5 col-lg-4">
+                            <label class="form-label">جستجو</label>
+                            <input type="search" name="q" value="{{ request.GET.q }}" class="form-control" placeholder="نام حساب، بانک، صاحب حساب، شماره حساب یا شبا">
+                        </div>
+                        <div class="col-xl-2 col-md-4">
+                            <label class="form-label">نوع حساب</label>
+                            <select name="account_type" class="form-select">
+                                <option value="">همه انواع</option>
+                                {% for value, label in account_types %}<option value="{{ value }}"{% if request.GET.account_type == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-xl-2 col-md-4">
+                            <label class="form-label">وضعیت استفاده</label>
+                            <select name="usage" class="form-select">
+                                <option value="">همه</option>
+                                <option value="used"{% if request.GET.usage == "used" %} selected{% endif %}>استفاده‌شده</option>
+                                <option value="unused"{% if request.GET.usage == "unused" %} selected{% endif %}>بدون پرداخت</option>
+                            </select>
+                        </div>
+                        <div class="col-xl-2 col-md-4">
+                            <label class="form-label">مرتب‌سازی</label>
+                            <select name="sort" class="form-select">
+                                <option value="account_name"{% if request.GET.sort == "account_name" or not request.GET.sort %} selected{% endif %}>نام حساب</option>
+                                <option value="bank_name"{% if request.GET.sort == "bank_name" %} selected{% endif %}>نام بانک</option>
+                                <option value="-payment_count"{% if request.GET.sort == "-payment_count" %} selected{% endif %}>بیشترین پرداخت</option>
+                                <option value="-total_received"{% if request.GET.sort == "-total_received" %} selected{% endif %}>بیشترین مبلغ</option>
+                                <option value="-updated_at"{% if request.GET.sort == "-updated_at" %} selected{% endif %}>آخرین ویرایش</option>
+                            </select>
+                        </div>
+                        <div class="col-xl-1 col-md-4"><button type="submit" class="btn btn-primary w-100" title="اعمال فیلتر"><i class="ri-filter-3-line"></i></button></div>
+                    </form>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover table-nowrap align-middle mb-0">
+                            <thead class="table-light">
+                                <tr><th class="text-nowrap lookup-actions-column">عملیات</th><th>نام حساب</th><th>بانک / صاحب حساب</th><th>شماره حساب</th><th>شبا</th><th>نوع</th><th class="text-center">پرداخت‌ها</th><th>مجموع دریافتی</th></tr>
+                            </thead>
+                            <tbody>
+                                {% for account in accounts %}
+                                <tr>
+                                    <td class="text-nowrap lookup-actions-column">
+                                        <a href="{% url 'claims_dashboard:account_edit_page' account.pk %}" class="btn btn-sm btn-soft-primary" title="ویرایش"><i class="ri-pencil-line"></i></a>
+                                        <button type="button" class="btn btn-sm btn-soft-danger lookup-delete-trigger" title="حذف" data-bs-toggle="modal" data-bs-target="#lookupDeleteModal" data-delete-url="{% url 'claims_dashboard:account_delete_page' account.pk %}" data-delete-name="{{ account.account_name }}" data-delete-message="این حساب مقصد حذف شود؟" data-delete-blocked="{% if account.payment_count %}true{% else %}false{% endif %}" data-delete-warning="این حساب در {{ account.payment_count|persian_value }} پرداخت استفاده شده است؛ حذف آن مجاز نیست."><i class="ri-delete-bin-line"></i></button>
+                                    </td>
+                                    <td class="fw-medium">{{ account.account_name }}</td>
+                                    <td><div>{{ account.bank_name|default:"-" }}</div><small class="text-muted">{{ account.owner_name|default:"-" }}</small></td>
+                                    <td dir="ltr" class="text-end">{{ account.account_number|default:"-"|persian_digits }}</td>
+                                    <td dir="ltr" class="text-end">{{ account.iban|default:"-"|persian_digits }}</td>
+                                    <td><span class="badge bg-info-subtle text-info">{{ account.get_account_type_display }}</span></td>
+                                    <td class="text-center"><span class="badge bg-primary-subtle text-primary">{{ account.payment_count|persian_value }}</span></td>
+                                    <td>{{ account.total_received|persian_money }} تومان</td>
+                                </tr>
+                                {% empty %}<tr><td colspan="8" class="text-center text-muted py-5">حسابی با این شرایط یافت نشد.</td></tr>{% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                {% include "claims_dashboard/partials/lookup_pagination.html" %}
+            </div>
+        </div>
+    </div>
+    {% include "claims_dashboard/velzon/partials/footer.html" %}
+</div>
+{% include "claims_dashboard/partials/lookup_delete_modal.html" with delete_singular="حساب مقصد" %}
+{% endblock content %}
+
+{% block extra_js %}<script src="{% static 'claims_dashboard/js/lookup-management.js' %}"></script>{% endblock extra_js %}

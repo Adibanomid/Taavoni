@@ -1,0 +1,49 @@
+{% extends "claims_dashboard/velzon/base.html" %}
+
+{% block title %}{{ page_title }}{% endblock title %}
+
+{% block content %}
+<div class="main-content">
+    <div class="page-content">
+        <div class="container-fluid">
+            {% include "claims_dashboard/velzon/partials/page-title.html" with title=page_title %}
+
+            <div class="row justify-content-center">
+                <div class="col-xxl-9 col-xl-10">
+                    <form method="post" novalidate>
+                        {% csrf_token %}
+                        <div class="card">
+                            <div class="card-header align-items-center d-flex">
+                                <div class="avatar-sm flex-shrink-0 me-3">
+                                    <span class="avatar-title bg-primary-subtle text-primary rounded-2 fs-4"><i class="{{ page_icon }}"></i></span>
+                                </div>
+                                <div class="flex-grow-1">
+                                    <h4 class="card-title mb-1">{{ page_title }}</h4>
+                                    <p class="text-muted mb-0">فیلدهای دارای علامت <span class="text-danger">*</span> الزامی هستند.</p>
+                                </div>
+                            </div>
+                            <div class="card-body">
+                                {% for error in form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+                                <div class="row g-3">
+                                    {% for field in form %}
+                                    <div class="{% if field.name == 'notes' or field.name == 'description' %}col-12{% else %}col-lg-6{% endif %}">
+                                        {% include "claims_dashboard/partials/forms/field.html" with field=field %}
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            <div class="card-footer d-flex justify-content-end gap-2">
+                                <a href="{{ cancel_url }}" class="btn btn-light">انصراف</a>
+                                <button type="submit" class="btn btn-success btn-label left">
+                                    <i class="ri-save-3-line label-icon align-middle fs-16"></i> {{ submit_label }}
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% include "claims_dashboard/velzon/partials/footer.html" %}
+</div>
+{% endblock content %}

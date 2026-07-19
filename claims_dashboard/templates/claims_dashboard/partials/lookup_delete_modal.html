@@ -1,0 +1,25 @@
+<div class="modal fade zoomIn" id="lookupDeleteModal" tabindex="-1" aria-labelledby="lookupDeleteModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="lookupDeleteModalLabel">تأیید حذف {{ delete_singular }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="بستن"></button>
+            </div>
+            <form method="post" data-lookup-delete-form>
+                {% csrf_token %}
+                <div class="modal-body text-center">
+                    <div class="avatar-md mx-auto mb-3">
+                        <span class="avatar-title bg-danger-subtle text-danger rounded-circle fs-2"><i class="ri-delete-bin-6-line"></i></span>
+                    </div>
+                    <h5><span data-lookup-delete-name></span> حذف شود؟</h5>
+                    <p class="text-muted mb-0" data-lookup-delete-message>این عملیات قابل بازگشت نیست.</p>
+                    <div class="alert alert-warning text-start mt-3 mb-0 d-none" data-lookup-delete-warning></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">انصراف</button>
+                    <button type="submit" class="btn btn-danger" data-lookup-delete-confirm><i class="ri-delete-bin-line align-bottom me-1"></i> حذف قطعی</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

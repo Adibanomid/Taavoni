@@ -1,0 +1,16 @@
+.lookup-actions-column {
+    background: var(--vz-card-bg);
+    box-shadow: -1px 0 0 var(--vz-border-color);
+    position: sticky;
+    right: 0;
+    z-index: 2;
+}
+
+thead .lookup-actions-column {
+    background: var(--vz-tertiary-bg);
+    z-index: 3;
+}
+
+.table-hover > tbody > tr:hover > .lookup-actions-column {
+    background: var(--vz-tertiary-bg);
+}

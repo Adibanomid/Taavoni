@@ -1,0 +1,17 @@
+{% load claims_format %}
+<div class="card-footer border-0">
+    <div class="d-flex flex-column flex-sm-row align-items-center justify-content-between gap-2">
+        <div class="text-muted">صفحه {{ pagination.page|persian_value }} از {{ pagination.total_pages|persian_value }}</div>
+        <ul class="pagination pagination-separated pagination-sm mb-0">
+            <li class="page-item{% if not pagination.has_previous %} disabled{% endif %}">
+                <a class="page-link" {% if pagination.previous_url %}href="{{ pagination.previous_url }}"{% endif %} aria-label="صفحه قبل"><i class="ri-arrow-right-s-line"></i></a>
+            </li>
+            {% for page in pagination.pages %}
+            <li class="page-item{% if page.active %} active{% endif %}"><a class="page-link" href="{{ page.url }}">{{ page.number|persian_value }}</a></li>
+            {% endfor %}
+            <li class="page-item{% if not pagination.has_next %} disabled{% endif %}">
+                <a class="page-link" {% if pagination.next_url %}href="{{ pagination.next_url }}"{% endif %} aria-label="صفحه بعد"><i class="ri-arrow-left-s-line"></i></a>
+            </li>
+        </ul>
+    </div>
+</div>
