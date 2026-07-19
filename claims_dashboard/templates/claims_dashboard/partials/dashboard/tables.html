@@ -1,3 +1,4 @@
+{% load claims_format %}
 <div class="card" id="priority-review">
     <div class="card-header d-flex align-items-center">
         <h4 class="card-title mb-0 flex-grow-1">صف بررسی اولویت‌دار</h4>
@@ -10,8 +11,8 @@
                 <tbody>
                     {% for row in dashboard.priority_rows %}
                     <tr>
-                        <td><span class="badge {% if row.score >= 100 %}bg-danger-subtle text-danger{% elif row.score >= 60 %}bg-warning-subtle text-warning{% else %}bg-info-subtle text-info{% endif %}">{{ row.score }}</span></td>
-                        <td class="fw-medium">{{ row.file_number }}</td><td>{{ row.member }}</td><td>{{ row.status_label }}</td><td>{{ row.allocation_reference }}</td><td class="text-wrap">{{ row.reason }}</td><td>{{ row.paid|floatformat:0 }}</td><td>{{ row.balance|default_if_none:"-"|floatformat:0 }}</td>
+                        <td><span class="badge {% if row.score >= 100 %}bg-danger-subtle text-danger{% elif row.score >= 60 %}bg-warning-subtle text-warning{% else %}bg-info-subtle text-info{% endif %}">{{ row.score|persian_value }}</span></td>
+                        <td class="fw-medium">{{ row.file_number|persian_digits }}</td><td>{{ row.member }}</td><td>{{ row.status_label }}</td><td>{{ row.allocation_reference|persian_digits }}</td><td class="text-wrap">{{ row.reason|persian_digits }}</td><td>{{ row.paid|persian_money }}</td><td>{{ row.balance|default_if_none:"-"|persian_money }}</td>
                         <td class="text-end"><a href="{% url 'claims_dashboard:claim_page' row.id %}" class="btn btn-sm btn-soft-primary" title="مشاهده پرونده"><i class="ri-eye-line"></i></a></td>
                     </tr>
                     {% empty %}<tr><td colspan="9" class="text-center text-muted py-5">پرونده اولویت‌داری در این محدوده وجود ندارد.</td></tr>{% endfor %}
@@ -29,7 +30,7 @@
                 <thead class="table-light"><tr><th>شناسه تخصیص</th><th>پرونده</th><th>مساحت</th><th>قیمت مورد انتظار</th><th>پرداختی</th><th>مانده بدهی</th><th>مشکوک یا جعل</th><th>فاقد مدرک</th></tr></thead>
                 <tbody>
                     {% for row in dashboard.allocation_table %}
-                    <tr><td class="fw-medium">{{ row.code }}</td><td>{{ row.claim_count }}</td><td>{{ row.area|floatformat:0 }}</td><td>{{ row.expected|floatformat:0 }}</td><td>{{ row.paid|floatformat:0 }}</td><td>{{ row.debt|floatformat:0 }}</td><td><span class="badge bg-danger-subtle text-danger">{{ row.suspicious }}</span></td><td><span class="badge bg-warning-subtle text-warning">{{ row.missing_documents }}</span></td></tr>
+                    <tr><td class="fw-medium">{{ row.code|persian_digits }}</td><td>{{ row.claim_count|persian_value }}</td><td>{{ row.area|persian_value }}</td><td>{{ row.expected|persian_money }}</td><td>{{ row.paid|persian_money }}</td><td>{{ row.debt|persian_money }}</td><td><span class="badge bg-danger-subtle text-danger">{{ row.suspicious|persian_value }}</span></td><td><span class="badge bg-warning-subtle text-warning">{{ row.missing_documents|persian_value }}</span></td></tr>
                     {% empty %}<tr><td colspan="8" class="text-center text-muted py-5">داده‌ای برای مقایسه وجود ندارد.</td></tr>{% endfor %}
                 </tbody>
             </table>
@@ -43,18 +44,18 @@
             <div class="card-header"><h4 class="card-title mb-0">نواقص اطلاعات</h4></div>
             <div class="card-body p-0">
                 <div class="list-group list-group-flush">
-                    {% for item in dashboard.missing_info %}<div class="list-group-item d-flex align-items-center"><span class="flex-grow-1">{{ item.label }}</span><span class="badge bg-warning-subtle text-warning">{{ item.count }}</span></div>{% endfor %}
+                    {% for item in dashboard.missing_info %}<div class="list-group-item d-flex align-items-center"><span class="flex-grow-1">{{ item.label }}</span><span class="badge bg-warning-subtle text-warning">{{ item.count|persian_value }}</span></div>{% endfor %}
                 </div>
             </div>
         </div>
     </div>
     <div class="col-xl-4">
         <div class="card">
-            <div class="card-header d-flex align-items-center"><h4 class="card-title mb-0 flex-grow-1">شناسه‌های تکراری</h4><span class="badge bg-danger-subtle text-danger">{{ dashboard.duplicates.group_count }} گروه</span></div>
+            <div class="card-header d-flex align-items-center"><h4 class="card-title mb-0 flex-grow-1">شناسه‌های تکراری</h4><span class="badge bg-danger-subtle text-danger">{{ dashboard.duplicates.group_count|persian_value }} گروه</span></div>
             <div class="card-body p-0">
                 <div class="table-responsive">
                     <table class="table table-nowrap align-middle mb-0"><thead class="table-light"><tr><th>نوع</th><th>مقدار</th><th>تعداد</th></tr></thead><tbody>
-                        {% for item in dashboard.duplicates.examples %}<tr><td>{{ item.label }}</td><td>{{ item.value }}</td><td><span class="badge bg-danger-subtle text-danger">{{ item.count }}</span></td></tr>{% empty %}<tr><td colspan="3" class="text-center text-muted py-4">مورد تکراری یافت نشد.</td></tr>{% endfor %}
+                        {% for item in dashboard.duplicates.examples %}<tr><td>{{ item.label }}</td><td>{{ item.value|persian_digits }}</td><td><span class="badge bg-danger-subtle text-danger">{{ item.count|persian_value }}</span></td></tr>{% empty %}<tr><td colspan="3" class="text-center text-muted py-4">مورد تکراری یافت نشد.</td></tr>{% endfor %}
                     </tbody></table>
                 </div>
             </div>
@@ -66,7 +67,7 @@
             <div class="card-body p-0">
                 <div class="table-responsive">
                     <table class="table table-nowrap align-middle mb-0"><thead class="table-light"><tr><th>نوع رکورد</th><th>دارای پیوست</th><th>فاقد پیوست</th></tr></thead><tbody>
-                        {% for item in dashboard.attachment_coverage %}<tr><td>{{ item.label }}</td><td class="text-success fw-medium">{{ item.present }}</td><td class="text-danger fw-medium">{{ item.missing }}</td></tr>{% endfor %}
+                        {% for item in dashboard.attachment_coverage %}<tr><td>{{ item.label }}</td><td class="text-success fw-medium">{{ item.present|persian_value }}</td><td class="text-danger fw-medium">{{ item.missing|persian_value }}</td></tr>{% endfor %}
                     </tbody></table>
                 </div>
             </div>
@@ -80,7 +81,7 @@
             <div class="card-header"><h4 class="card-title mb-0">پرونده‌های اخیراً ویرایش‌شده</h4></div>
             <div class="card-body p-0">
                 <div class="table-responsive"><table class="table table-hover table-nowrap align-middle mb-0"><thead class="table-light"><tr><th>پرونده</th><th>عضو</th><th>وضعیت</th><th>آخرین ویرایش</th><th></th></tr></thead><tbody>
-                    {% for row in dashboard.recent_rows %}<tr><td class="fw-medium">{{ row.file_number }}</td><td>{{ row.member }}</td><td>{{ row.status_label }}</td><td>{{ row.updated_at_display }}</td><td class="text-end"><a href="{% url 'claims_dashboard:claim_page' row.id %}" class="btn btn-sm btn-soft-primary"><i class="ri-eye-line"></i></a></td></tr>{% empty %}<tr><td colspan="5" class="text-center text-muted py-4">پرونده‌ای وجود ندارد.</td></tr>{% endfor %}
+                    {% for row in dashboard.recent_rows %}<tr><td class="fw-medium">{{ row.file_number|persian_digits }}</td><td>{{ row.member }}</td><td>{{ row.status_label }}</td><td>{{ row.updated_at_display|persian_digits }}</td><td class="text-end"><a href="{% url 'claims_dashboard:claim_page' row.id %}" class="btn btn-sm btn-soft-primary"><i class="ri-eye-line"></i></a></td></tr>{% empty %}<tr><td colspan="5" class="text-center text-muted py-4">پرونده‌ای وجود ندارد.</td></tr>{% endfor %}
                 </tbody></table></div>
             </div>
         </div>

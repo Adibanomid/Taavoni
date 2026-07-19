@@ -1,4 +1,5 @@
 {% extends "claims_dashboard/velzon/base.html" %}
+{% load claims_format %}
 
 {% block title %}اعضا{% endblock title %}
 
@@ -11,7 +12,7 @@
             <div class="card">
                 <div class="card-header align-items-center d-flex">
                     <h4 class="card-title mb-0 flex-grow-1">فهرست اعضا</h4>
-                    <span class="badge bg-primary-subtle text-primary">{{ pagination.total_items }} عضو</span>
+                    <span class="badge bg-primary-subtle text-primary">{{ pagination.total_items|persian_value }} عضو</span>
                 </div>
                 <div class="card-body">
                     <form method="get" class="row g-2 mb-3">
@@ -41,11 +42,11 @@
                             <tbody>
                                 {% for member in members %}
                                 <tr>
-                                    <td class="fw-medium">{{ member.membership_number }}</td>
+                                    <td class="fw-medium">{{ member.membership_number|persian_digits }}</td>
                                     <td>{{ member.full_name }}</td>
-                                    <td>{{ member.national_id|default:"-" }}</td>
-                                    <td>{{ member.claim_count }}</td>
-                                    <td>{{ member.total_paid_amount|default:"0" }}</td>
+                                    <td>{{ member.national_id|default:"-"|persian_digits }}</td>
+                                    <td>{{ member.claim_count|persian_value }}</td>
+                                    <td>{{ member.total_paid_amount|default:"0"|persian_money }}</td>
                                     <td class="text-end">
                                         <a href="{% url 'claims_dashboard:member_page' member.id %}" class="btn btn-sm btn-soft-primary">
                                             <i class="ri-eye-line align-bottom"></i>
@@ -65,4 +66,3 @@
     {% include "claims_dashboard/velzon/partials/footer.html" %}
 </div>
 {% endblock content %}
-

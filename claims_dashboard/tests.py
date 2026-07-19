@@ -1,8 +1,10 @@
 import json
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 
 from django.contrib.auth import get_user_model
+from django.contrib.staticfiles import finders
 from django.test import TestCase
 from django.urls import reverse
 
@@ -21,6 +23,20 @@ from ownership_claims.models import (
 )
 
 from . import dashboard_services, services
+from .templatetags.claims_format import persian_digits, persian_money, persian_value
+
+
+class ClaimsFormatFilterTests(TestCase):
+    def test_persian_digits_preserve_identifier_shape(self):
+        self.assertEqual(persian_digits("00123/45"), "۰۰۱۲۳/۴۵")
+        self.assertEqual(persian_digits("٠١٢٣"), "۰۱۲۳")
+
+    def test_persian_value_removes_decimal_places(self):
+        self.assertEqual(persian_value(Decimal("1140000.75")), "۱۱۴۰۰۰۱")
+
+    def test_persian_money_groups_values_and_removes_decimals(self):
+        self.assertEqual(persian_money(Decimal("1140000.00")), "۱,۱۴۰,۰۰۰")
+        self.assertEqual(persian_money("-740000"), "-۷۴۰,۰۰۰")
 
 
 class ClaimsDashboardServiceTests(TestCase):
@@ -419,8 +435,18 @@ class ClaimsDashboardVelzonShellTests(TestCase):
         self.assertIn('dir="rtl"', content)
         self.assertIn("velzon/css/bootstrap-rtl.min.css", content)
         self.assertIn("velzon/css/app-rtl.min.css", content)
+        self.assertIn("claims_dashboard/css/fonts.css", content)
         self.assertIn("velzon/js/app.js", content)
         self.assertNotIn("https://cdn", content)
+
+    def test_vazirmatn_assets_are_local_and_external_font_import_is_removed(self):
+        font_path = finders.find("velzon/fonts/vazirmatn/Vazirmatn-Variable.woff2")
+        app_css_path = finders.find("velzon/css/app-rtl.min.css")
+
+        self.assertIsNotNone(font_path)
+        self.assertGreater(Path(font_path).stat().st_size, 100_000)
+        self.assertIsNotNone(app_css_path)
+        self.assertNotIn("fonts.googleapis.com", Path(app_css_path).read_text(encoding="utf-8"))
 
     def test_dashboard_page_renders_velzon_rtl_shell(self):
         response = self.client.get(reverse("claims_dashboard:dashboard_page"))
@@ -445,6 +471,9 @@ class ClaimsDashboardVelzonShellTests(TestCase):
         self.assertContains(response, "btn btn-sm btn-soft-primary fs-12 w-100")
         self.assertContains(response, "btn btn-sm btn-soft-info fs-12 w-100")
         self.assertContains(response, "card-height-60 bg-primary-subtle")
+        self.assertContains(response, "تعاونی مسکن برق تهران")
+        self.assertContains(response, "سامانه داخلی بررسی ادعاهای مالکیت")
+        self.assertContains(response, "۴۰۰,۰۰۰")
         self.assertContains(response, 'id="dashboard-summary"')
         self.assertContains(response, 'id="dashboard-global-filters" class="collapse show"')
         self.assertContains(response, 'data-bs-target="#dashboard-global-filters"')
@@ -457,11 +486,13 @@ class ClaimsDashboardVelzonShellTests(TestCase):
         response = self.client.get(reverse("claims_dashboard:claims_page"))
 
         self.assert_velzon_shell(response)
-        self.assertContains(response, "C-1")
+        self.assertContains(response, "C-۱")
         self.assertContains(response, "Bahmanpour")
         self.assertContains(response, "مجموع پرداختی (تومان)")
         self.assertContains(response, "مانده بدهی (تومان)")
         self.assertNotContains(response, "0012345678")
+        self.assertContains(response, "۴۰۰,۰۰۰")
+        self.assertContains(response, "۷۴۰,۰۰۰")
         content = response.content.decode("utf-8")
         self.assertLess(content.index('id="claim-search"'), content.index('id="claim-status"'))
         self.assertIn('<th class="text-center">مدارک</th>', content)
@@ -477,6 +508,11 @@ class ClaimsDashboardVelzonShellTests(TestCase):
         self.assertContains(response, "حساب مقصد")
         self.assertContains(response, "کارت تعاونی")
         self.assertContains(response, "پیوست ها")
+        self.assertContains(response, "۱,۱۴۰,۰۰۰")
+        self.assertContains(response, "۴۰۰,۰۰۰")
+        self.assertContains(response, "۷۴۰,۰۰۰")
+        self.assertContains(response, "R-۱")
+        self.assertNotContains(response, "1140000.00")
 
     def test_members_page_and_member_detail_render(self):
         members_response = self.client.get(reverse("claims_dashboard:members_page"))
@@ -484,7 +520,11 @@ class ClaimsDashboardVelzonShellTests(TestCase):
 
         self.assert_velzon_shell(members_response)
         self.assert_velzon_shell(detail_response)
-        self.assertContains(members_response, "M-1")
+        self.assertContains(members_response, "M-۱")
+        self.assertContains(members_response, "۰۰۱۲۳۴۵۶۷۸")
+        self.assertContains(members_response, "۴۰۰,۰۰۰")
+        self.assertContains(detail_response, "M-۱")
+        self.assertContains(detail_response, "۴۰۰,۰۰۰")
         self.assertContains(detail_response, "پرونده های عضو")
 
     def test_reports_page_renders_prepared_cards(self):

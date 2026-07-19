@@ -1,3 +1,4 @@
+{% load claims_format %}
 <div class="row">
     <div class="col-xl-6">
         <div class="card">
@@ -32,13 +33,13 @@
     <div class="col-xl-6">
         <div class="card">
             <div class="card-header"><h4 class="card-title mb-0">تعداد پرونده بر اساس شناسه تخصیص</h4></div>
-            <div class="card-body"><div id="allocation-claims-chart" class="apex-charts" style="min-height: 390px;"></div></div>
+            <div class="card-body"><div id="allocation-claims-chart" class="apex-charts" style="min-height: 310px;"></div></div>
         </div>
     </div>
     <div class="col-xl-6">
         <div class="card">
             <div class="card-header"><h4 class="card-title mb-0">مساحت ادعاشده بر اساس شناسه تخصیص</h4></div>
-            <div class="card-body"><div id="allocation-area-chart" class="apex-charts" style="min-height: 390px;"></div></div>
+            <div class="card-body"><div id="allocation-area-chart" class="apex-charts" style="min-height: 310px;"></div></div>
         </div>
     </div>
 </div>
@@ -59,25 +60,25 @@
 </div>
 
 <div class="row">
-    <div class="col-12">
-        <div class="card">
+    <div class="col-xl-8">
+        <div class="card card-height-100">
             <div class="card-header d-flex flex-wrap align-items-center gap-2">
                 <div class="flex-grow-1">
                     <h4 class="card-title mb-1">پراکندگی جغرافیایی وکالتنامه‌ها</h4>
                     <p class="text-muted mb-0">بر اساس شهر دفترخانه ثبت‌شده در وکالتنامه</p>
                 </div>
-                <span class="badge bg-success-subtle text-success">{{ dashboard.charts.poa_cities.with_city }} دارای شهر</span>
-                <span class="badge bg-light text-muted">{{ dashboard.charts.poa_cities.without_city }} فاقد شهر</span>
+                <span class="badge bg-success-subtle text-success">{{ dashboard.charts.poa_cities.with_city|persian_value }} دارای شهر</span>
+                <span class="badge bg-light text-muted">{{ dashboard.charts.poa_cities.without_city|persian_value }} فاقد شهر</span>
                 {% if dashboard.charts.poa_cities.unmapped %}
-                    <span class="badge bg-warning-subtle text-warning">{{ dashboard.charts.poa_cities.unmapped }} شهر بدون مختصات</span>
+                    <span class="badge bg-warning-subtle text-warning">{{ dashboard.charts.poa_cities.unmapped|persian_value }} شهر بدون مختصات</span>
                 {% endif %}
             </div>
             <div class="card-body">
                 <div class="row g-4 align-items-stretch">
-                    <div class="col-xl-8">
+                    <div class="col-xl-7">
                         <div id="poa-city-map" dir="ltr" style="height: 330px; min-height: 330px;"></div>
                     </div>
-                    <div class="col-xl-4">
+                    <div class="col-xl-5">
                         <h5 class="fs-14 mb-3">شهرهای پرتکرار</h5>
                         <div class="table-responsive">
                             <table class="table table-sm table-borderless align-middle mb-0">
@@ -88,10 +89,10 @@
                                     {% for city in dashboard.charts.poa_cities.top_cities %}
                                         <tr>
                                             <td>
-                                                {{ city.name }}
+                                                {{ city.name|persian_digits }}
                                                 {% if not city.mapped %}<i class="ri-map-pin-line text-warning" title="مختصات این شهر تعریف نشده است"></i>{% endif %}
                                             </td>
-                                            <td class="text-end fw-semibold">{{ city.count }}</td>
+                                            <td class="text-end fw-semibold">{{ city.count|persian_value }}</td>
                                         </tr>
                                     {% empty %}
                                         <tr><td colspan="2" class="text-center text-muted py-4">داده شهری ثبت نشده است</td></tr>
@@ -104,34 +105,31 @@
             </div>
         </div>
     </div>
-</div>
-
-<div class="row">
-    <div class="col-xl-6">
-        <div class="card">
+    <div class="col-xl-4">
+        <div class="card card-height-100">
             <div class="card-header"><h4 class="card-title mb-0">ترکیب مدارک پرونده‌ها</h4></div>
-            <div class="card-body"><div id="document-combinations-chart" class="apex-charts" style="min-height: 350px;"></div></div>
-        </div>
-    </div>
-    <div class="col-xl-6">
-        <div class="card">
-            <div class="card-header"><h4 class="card-title mb-0">تطبیق سند مالکیت ثبتی با بنچاق مبنا</h4></div>
-            <div class="card-body"><div id="deed-chain-chart" class="apex-charts" style="min-height: 350px;"></div></div>
+            <div class="card-body"><div id="document-combinations-chart" class="apex-charts" style="min-height: 330px;"></div></div>
         </div>
     </div>
 </div>
 
 <div class="row">
-    <div class="col-xl-7">
-        <div class="card">
-            <div class="card-header"><h4 class="card-title mb-0">پوشش پیوست‌ها</h4></div>
-            <div class="card-body"><div id="attachment-coverage-chart" class="apex-charts" style="min-height: 360px;"></div></div>
+    <div class="col-xl-4">
+        <div class="card card-height-100">
+            <div class="card-header"><h4 class="card-title mb-0">تطبیق سند مالکیت ثبتی با بنچاق مبنا</h4></div>
+            <div class="card-body"><div id="deed-chain-chart" class="apex-charts" style="min-height: 320px;"></div></div>
         </div>
     </div>
-    <div class="col-xl-5">
-        <div class="card">
+    <div class="col-xl-4">
+        <div class="card card-height-100">
+            <div class="card-header"><h4 class="card-title mb-0">پوشش پیوست‌ها</h4></div>
+            <div class="card-body"><div id="attachment-coverage-chart" class="apex-charts" style="min-height: 320px;"></div></div>
+        </div>
+    </div>
+    <div class="col-xl-4">
+        <div class="card card-height-100">
             <div class="card-header"><h4 class="card-title mb-0">ترکیب نوع عضویت و خریداران آزاد</h4></div>
-            <div class="card-body"><div id="member-profile-chart" class="apex-charts" style="min-height: 360px;"></div></div>
+            <div class="card-body"><div id="member-profile-chart" class="apex-charts" style="min-height: 320px;"></div></div>
         </div>
     </div>
 </div>

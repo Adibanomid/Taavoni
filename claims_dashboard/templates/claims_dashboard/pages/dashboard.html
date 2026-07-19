@@ -1,5 +1,6 @@
 {% extends "claims_dashboard/velzon/base.html" %}
 {% load static %}
+{% load claims_format %}
 
 {% block title %}داشبورد{% endblock title %}
 
@@ -33,7 +34,7 @@
             <div class="card">
                 <div class="card-header border-0 d-flex align-items-center">
                     <h4 class="card-title mb-0 flex-grow-1">فیلتر سراسری داشبورد</h4>
-                    {% if dashboard.active_filter_count %}<span class="badge bg-primary-subtle text-primary me-2">{{ dashboard.active_filter_count }} فیلتر فعال</span>{% endif %}
+                    {% if dashboard.active_filter_count %}<span class="badge bg-primary-subtle text-primary me-2">{{ dashboard.active_filter_count|persian_value }} فیلتر فعال</span>{% endif %}
                     <button
                         id="dashboard-filter-toggle"
                         class="btn btn-sm btn-soft-primary"
@@ -70,7 +71,7 @@
                             <label for="dashboard-allocation" class="form-label">شناسه تخصیص</label>
                             <select id="dashboard-allocation" name="allocation_reference" class="form-select">
                                 <option value="">همه شناسه‌ها</option>
-                                {% for option in dashboard.filter_options.allocation_references %}<option value="{{ option.id }}"{% if request.GET.allocation_reference == option.id|stringformat:"s" %} selected{% endif %}>{{ option.code }}</option>{% endfor %}
+                                {% for option in dashboard.filter_options.allocation_references %}<option value="{{ option.id }}"{% if request.GET.allocation_reference == option.id|stringformat:"s" %} selected{% endif %}>{{ option.code|persian_digits }}</option>{% endfor %}
                             </select>
                         </div>
                         <div class="col-xl-2 col-lg-3 col-md-6">

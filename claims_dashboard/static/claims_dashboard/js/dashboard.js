@@ -17,14 +17,21 @@
         muted: "#ced4da",
     };
     const palette = [colors.primary, colors.success, colors.warning, colors.danger, colors.info, colors.violet, "#2a9d8f", "#e76f51", "#577590", "#90be6d"];
-    const numberFormatter = new Intl.NumberFormat("fa-IR");
+    const numberFormatter = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 0 });
+    const persianDigits = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
 
     function numeric(value) {
         return Number(value || 0);
     }
 
     function formatNumber(value) {
-        return numberFormatter.format(numeric(value));
+        return numberFormatter.format(numeric(value)).replace(/٬/g, ",");
+    }
+
+    function localizeDigits(value) {
+        return String(value).replace(/\d/g, function (digit) {
+            return persianDigits[Number(digit)];
+        });
     }
 
     function render(selector, options) {
@@ -45,6 +52,14 @@
         };
         const merged = Object.assign({}, defaults, options);
         merged.chart = Object.assign({}, defaults.chart, options.chart || {});
+        if (Array.isArray(merged.labels)) {
+            merged.labels = merged.labels.map(localizeDigits);
+        }
+        if (merged.xaxis && Array.isArray(merged.xaxis.categories)) {
+            merged.xaxis = Object.assign({}, merged.xaxis, {
+                categories: merged.xaxis.categories.map(localizeDigits),
+            });
+        }
         new ApexCharts(element, merged).render();
     }
 
@@ -68,14 +83,15 @@
         xaxis: { categories: data.documents.categories, labels: { formatter: formatNumber } },
     });
 
-    const allocationChartHeight = Math.max(390, data.allocations.categories.length * 28 + 100);
+    const allocationChartHeight = Math.max(310, data.allocations.categories.length * 16 + 90);
 
     render("#allocation-claims-chart", {
         chart: { type: "bar", height: allocationChartHeight },
         series: [{ name: "تعداد پرونده", data: data.allocations.claims.map(numeric) }],
         colors: [colors.info],
-        plotOptions: { bar: { horizontal: true, borderRadius: 3, barHeight: "62%" } },
+        plotOptions: { bar: { horizontal: true, borderRadius: 3, barHeight: "52%" } },
         xaxis: { categories: data.allocations.categories, labels: { formatter: formatNumber } },
+        yaxis: { labels: { maxWidth: 110, style: { fontSize: "10px" } } },
         legend: { show: false },
     });
 
@@ -83,8 +99,9 @@
         chart: { type: "bar", height: allocationChartHeight },
         series: [{ name: "مساحت (متر مربع)", data: data.allocations.area.map(numeric) }],
         colors: [colors.success],
-        plotOptions: { bar: { horizontal: true, borderRadius: 3, barHeight: "62%" } },
+        plotOptions: { bar: { horizontal: true, borderRadius: 3, barHeight: "52%" } },
         xaxis: { categories: data.allocations.categories, labels: { formatter: formatNumber } },
+        yaxis: { labels: { maxWidth: 110, style: { fontSize: "10px" } } },
         legend: { show: false },
     });
 
@@ -152,7 +169,7 @@
     });
 
     render("#document-combinations-chart", {
-        chart: { type: "donut", height: 350 },
+        chart: { type: "donut", height: 330 },
         series: data.combinations.values.map(numeric),
         labels: data.combinations.categories,
         colors: palette,
@@ -160,7 +177,7 @@
     });
 
     render("#deed-chain-chart", {
-        chart: { type: "donut", height: 350 },
+        chart: { type: "donut", height: 320 },
         series: data.deed_chain.values.map(numeric),
         labels: data.deed_chain.categories,
         colors: [colors.muted, colors.success, colors.warning, colors.danger],
@@ -168,7 +185,7 @@
     });
 
     render("#attachment-coverage-chart", {
-        chart: { type: "bar", height: 360, stacked: true },
+        chart: { type: "bar", height: 320, stacked: true },
         series: [
             { name: "دارای پیوست", data: data.attachments.present.map(numeric) },
             { name: "فاقد پیوست", data: data.attachments.missing.map(numeric) },
@@ -179,7 +196,7 @@
     });
 
     render("#member-profile-chart", {
-        chart: { type: "bar", height: 360 },
+        chart: { type: "bar", height: 320 },
         series: [{ name: "تعداد", data: data.member_profile.values.map(numeric) }],
         colors: [colors.primary, colors.info, colors.warning],
         plotOptions: { bar: { horizontal: false, distributed: true, borderRadius: 4, columnWidth: "52%" } },

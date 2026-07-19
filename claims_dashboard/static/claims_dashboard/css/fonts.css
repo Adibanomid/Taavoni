@@ -1,0 +1,38 @@
+@font-face {
+    font-family: "Vazirmatn";
+    src: url("../../velzon/fonts/vazirmatn/Vazirmatn-Variable.woff2") format("woff2-variations");
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+}
+
+:root {
+    --vz-font-sans-serif: "Vazirmatn", sans-serif;
+    --vz-body-font-family: "Vazirmatn", sans-serif;
+}
+
+body,
+button,
+input,
+select,
+textarea,
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.h1,
+.h2,
+.h3,
+.h4,
+.h5,
+.h6,
+.ff-secondary,
+.navbar-menu .navbar-nav .nav-link,
+.navbar-menu .navbar-nav .nav-sm .nav-link,
+.apexcharts-canvas,
+.apexcharts-text,
+.apexcharts-tooltip {
+    font-family: "Vazirmatn", sans-serif !important;
+}
