@@ -1,0 +1,260 @@
+{% extends "claims_dashboard/velzon/base.html" %}
+{% load static claims_format %}
+
+{% block title %}{{ page_title }}{% endblock title %}
+
+{% block extra_css %}
+<link href="{% static 'velzon/libs/choices.js/public/assets/styles/choices.min.css' %}" rel="stylesheet" type="text/css">
+<link href="{% static 'claims_dashboard/css/claim-authoring.css' %}" rel="stylesheet" type="text/css">
+{% endblock extra_css %}
+
+{% block content %}
+<div class="main-content">
+    <div class="page-content">
+        <div class="container-fluid">
+            {% include "claims_dashboard/velzon/partials/page-title.html" with title=page_title %}
+
+            {% if request.method == "POST" %}
+            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                <i class="ri-error-warning-line me-1 align-middle"></i>
+                اطلاعات ذخیره نشد. موارد مشخص‌شده را در تب‌های فرم بررسی کنید.
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="بستن"></button>
+            </div>
+            {% endif %}
+
+            <form method="post" enctype="multipart/form-data" id="claim-authoring-form" class="authoring-form" novalidate>
+                {% csrf_token %}
+                <div class="card">
+                    <div class="card-header border-bottom-0 pb-0">
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                            <div>
+                                <h4 class="card-title mb-1">{{ page_title }}</h4>
+                                <p class="text-muted mb-0">فیلدهای دارای علامت <span class="text-danger">*</span> الزامی هستند.</p>
+                            </div>
+                            {% if claim %}
+                            <a href="{% url 'claims_dashboard:claim_page' claim.pk %}" class="btn btn-light btn-sm">
+                                <i class="ri-eye-line align-bottom me-1"></i> مشاهده پرونده
+                            </a>
+                            {% endif %}
+                        </div>
+
+                        <div class="step-arrow-nav authoring-step-nav">
+                            <ul class="nav nav-pills custom-nav nav-justified" role="tablist">
+                                <li class="nav-item" role="presentation">
+                                    <button class="nav-link{% if bundle.active_tab == 'member' %} active{% endif %}" id="authoring-member-tab" data-bs-toggle="pill" data-bs-target="#authoring-member" type="button" role="tab">
+                                        <i class="ri-user-3-line me-1"></i> عضو
+                                    </button>
+                                </li>
+                                <li class="nav-item" role="presentation">
+                                    <button class="nav-link{% if bundle.active_tab == 'claim' %} active{% endif %}" id="authoring-claim-tab" data-bs-toggle="pill" data-bs-target="#authoring-claim" type="button" role="tab">
+                                        <i class="ri-file-list-3-line me-1"></i> پرونده
+                                    </button>
+                                </li>
+                                <li class="nav-item" role="presentation">
+                                    <button class="nav-link{% if bundle.active_tab == 'payments' %} active{% endif %}" id="authoring-payments-tab" data-bs-toggle="pill" data-bs-target="#authoring-payments" type="button" role="tab">
+                                        <i class="ri-bank-card-line me-1"></i> پرداخت‌ها
+                                    </button>
+                                </li>
+                                <li class="nav-item" role="presentation">
+                                    <button class="nav-link{% if bundle.active_tab == 'documents' %} active{% endif %}" id="authoring-documents-tab" data-bs-toggle="pill" data-bs-target="#authoring-documents" type="button" role="tab">
+                                        <i class="ri-file-copy-2-line me-1"></i> مدارک
+                                    </button>
+                                </li>
+                                <li class="nav-item" role="presentation">
+                                    <button class="nav-link{% if bundle.active_tab == 'attachments' %} active{% endif %}" id="authoring-attachments-tab" data-bs-toggle="pill" data-bs-target="#authoring-attachments" type="button" role="tab">
+                                        <i class="ri-attachment-2 me-1"></i> پیوست‌ها و ثبت
+                                    </button>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="card-body pt-4">
+                        <div class="tab-content">
+                            <div class="tab-pane fade{% if bundle.active_tab == 'member' %} show active{% endif %}" id="authoring-member" role="tabpanel" aria-labelledby="authoring-member-tab">
+                                {% if bundle.member_link_form %}
+                                <div class="mb-4">
+                                    <label class="form-label d-block">روش انتخاب عضو <span class="text-danger">*</span></label>
+                                    <div class="btn-group authoring-segment" role="group" aria-label="روش انتخاب عضو">
+                                        <input type="radio" class="btn-check" name="{{ bundle.member_link_form.member_mode.html_name }}" id="member-mode-new" value="new"{% if bundle.member_mode == 'new' %} checked{% endif %}>
+                                        <label class="btn btn-outline-primary" for="member-mode-new"><i class="ri-user-add-line me-1"></i> ثبت عضو جدید</label>
+                                        <input type="radio" class="btn-check" name="{{ bundle.member_link_form.member_mode.html_name }}" id="member-mode-existing" value="existing"{% if bundle.member_mode == 'existing' %} checked{% endif %}>
+                                        <label class="btn btn-outline-primary" for="member-mode-existing"><i class="ri-user-search-line me-1"></i> انتخاب عضو موجود</label>
+                                    </div>
+                                    {% for error in bundle.member_link_form.member_mode.errors %}<div class="text-danger small mt-2">{{ error }}</div>{% endfor %}
+                                </div>
+
+                                <div data-member-panel="existing"{% if bundle.member_mode != 'existing' %} class="d-none"{% endif %}>
+                                    <div class="row">
+                                        <div class="col-xl-8 col-lg-10">
+                                            {% include "claims_dashboard/partials/forms/field.html" with field=bundle.member_link_form.existing_member %}
+                                        </div>
+                                    </div>
+                                </div>
+                                {% elif claim.member.ownership_claims.count > 1 %}
+                                <div class="alert alert-warning">
+                                    <i class="ri-information-line me-1 align-middle"></i>
+                                    این عضو به بیش از یک پرونده متصل است؛ ویرایش اطلاعات عضو در همه پرونده‌های او دیده می‌شود.
+                                </div>
+                                {% endif %}
+
+                                <div data-member-panel="new"{% if bundle.member_link_form and bundle.member_mode != 'new' %} class="d-none"{% endif %}>
+                                    {% for error in bundle.member_form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+                                    <div class="row g-3">
+                                        <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.member_form.membership_number %}</div>
+                                        <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.member_form.first_name %}</div>
+                                        <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.member_form.last_name %}</div>
+                                        <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.member_form.father_name %}</div>
+                                        <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.member_form.birth_date %}</div>
+                                        <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.member_form.national_id %}</div>
+                                        <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.member_form.birth_certificate_number %}</div>
+                                        <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.member_form.share_amount %}</div>
+                                        <div class="col-12 authoring-member-flags">
+                                            <div class="row g-3">
+                                                <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.member_form.is_primary_member %}</div>
+                                                <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.member_form.is_ministry_list_member %}</div>
+                                            </div>
+                                        </div>
+                                        <div class="col-lg-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.member_form.address %}</div>
+                                        <div class="col-lg-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.member_form.notes %}</div>
+                                    </div>
+                                    <div class="authoring-section-divider"></div>
+                                    {% include "claims_dashboard/partials/forms/phone_formset.html" %}
+                                </div>
+
+                                <div class="authoring-tab-actions">
+                                    <a href="{% url 'claims_dashboard:claims_page' %}" class="btn btn-light">انصراف</a>
+                                    <button type="button" class="btn btn-primary btn-label left ms-auto" data-next-tab="authoring-claim-tab">
+                                        <i class="ri-arrow-left-line label-icon align-middle fs-16"></i> ادامه به اطلاعات پرونده
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="tab-pane fade{% if bundle.active_tab == 'claim' %} show active{% endif %}" id="authoring-claim" role="tabpanel" aria-labelledby="authoring-claim-tab">
+                                {% for error in bundle.claim_form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+                                <div class="row g-3">
+                                    <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.claim_form.file_number %}</div>
+                                    <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.claim_form.land_allocation_reference %}</div>
+                                    <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.claim_form.primary_evidence_type %}</div>
+                                    <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.claim_form.status %}</div>
+                                    <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.claim_form.allocated_area_sqm %}</div>
+                                    <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.claim_form.entitlement_units %}</div>
+                                    <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.claim_form.expected_total_price %}</div>
+                                    <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.claim_form.is_free_buyer %}</div>
+                                    <div class="col-lg-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.claim_form.partners %}</div>
+                                    <div class="col-lg-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.claim_form.notes %}</div>
+                                </div>
+                                <div class="authoring-tab-actions">
+                                    <button type="button" class="btn btn-light btn-label right" data-previous-tab="authoring-member-tab"><i class="ri-arrow-right-line label-icon align-middle fs-16"></i> بازگشت</button>
+                                    <button type="button" class="btn btn-primary btn-label left ms-auto" data-next-tab="authoring-payments-tab"><i class="ri-arrow-left-line label-icon align-middle fs-16"></i> ادامه به پرداخت‌ها</button>
+                                </div>
+                            </div>
+
+                            <div class="tab-pane fade{% if bundle.active_tab == 'payments' %} show active{% endif %}" id="authoring-payments" role="tabpanel" aria-labelledby="authoring-payments-tab">
+                                {% include "claims_dashboard/partials/forms/payment_formset.html" %}
+                                <div class="authoring-tab-actions">
+                                    <button type="button" class="btn btn-light btn-label right" data-previous-tab="authoring-claim-tab"><i class="ri-arrow-right-line label-icon align-middle fs-16"></i> بازگشت</button>
+                                    <button type="button" class="btn btn-primary btn-label left ms-auto" data-next-tab="authoring-documents-tab"><i class="ri-arrow-left-line label-icon align-middle fs-16"></i> ادامه به مدارک</button>
+                                </div>
+                            </div>
+
+                            <div class="tab-pane fade{% if bundle.active_tab == 'documents' %} show active{% endif %}" id="authoring-documents" role="tabpanel" aria-labelledby="authoring-documents-tab">
+                                <div class="accordion" id="authoring-documents-accordion">
+                                    {% for document in bundle.document_forms.values %}
+                                    <div class="accordion-item" data-document-section>
+                                        <h2 class="accordion-header" id="heading-{{ document.key }}">
+                                            <button class="accordion-button{% if not document.form.is_enabled %} collapsed{% endif %}" type="button" data-bs-toggle="collapse" data-bs-target="#collapse-{{ document.key }}" aria-expanded="{% if document.form.is_enabled %}true{% else %}false{% endif %}">
+                                                {{ document.label }}
+                                                <span class="badge bg-{% if document.form.is_enabled %}success{% else %}light{% endif %}-subtle text-{% if document.form.is_enabled %}success{% else %}muted{% endif %} ms-2" data-document-state>
+                                                    {% if document.form.is_enabled %}ثبت می‌شود{% else %}وجود ندارد{% endif %}
+                                                </span>
+                                            </button>
+                                        </h2>
+                                        <div id="collapse-{{ document.key }}" class="accordion-collapse collapse{% if document.form.is_enabled %} show{% endif %}" data-bs-parent="#authoring-documents-accordion">
+                                            <div class="accordion-body">
+                                                <div class="form-check form-switch mb-4">
+                                                    {{ document.form.enabled }}
+                                                    <label class="form-check-label fw-medium" for="{{ document.form.enabled.id_for_label }}">{{ document.form.enabled.label }}</label>
+                                                </div>
+                                                {% for error in document.form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+                                                <div class="row g-3" data-document-fields>
+                                                    {% for field in document.form.visible_fields %}
+                                                        {% if field.name != 'enabled' %}
+                                                        <div class="{% if field.name == 'notes' or field.name == 'attachments' %}col-lg-6{% else %}col-xl-3 col-md-6{% endif %}">
+                                                            {% include "claims_dashboard/partials/forms/field.html" with field=field %}
+                                                        </div>
+                                                        {% endif %}
+                                                    {% endfor %}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                                <div class="authoring-tab-actions">
+                                    <button type="button" class="btn btn-light btn-label right" data-previous-tab="authoring-payments-tab"><i class="ri-arrow-right-line label-icon align-middle fs-16"></i> بازگشت</button>
+                                    <button type="button" class="btn btn-primary btn-label left ms-auto" data-next-tab="authoring-attachments-tab"><i class="ri-arrow-left-line label-icon align-middle fs-16"></i> ادامه به پیوست‌ها و ثبت</button>
+                                </div>
+                            </div>
+
+                            <div class="tab-pane fade{% if bundle.active_tab == 'attachments' %} show active{% endif %}" id="authoring-attachments" role="tabpanel" aria-labelledby="authoring-attachments-tab">
+                                <div class="row g-3">
+                                    <div class="col-lg-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.claim_form.attachments %}</div>
+                                    {% if bundle.member_link_form %}
+                                    <div class="col-lg-6{% if bundle.member_mode != 'new' %} d-none{% endif %}" data-member-panel="new">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.member_form.attachments %}</div>
+                                    <div class="col-lg-6{% if bundle.member_mode != 'existing' %} d-none{% endif %}" data-member-panel="existing">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.member_link_form.existing_member_attachments %}</div>
+                                    {% else %}
+                                    <div class="col-lg-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.member_form.attachments %}</div>
+                                    {% endif %}
+                                </div>
+                                <p class="text-muted small mb-4">تصاویر رسید پرداخت و مدارک از تب مربوط به همان رکورد بارگذاری می‌شوند.</p>
+
+                                {% if existing_attachments %}
+                                <div class="authoring-section-divider"></div>
+                                <h5 class="fs-15 mb-3">پیوست‌های موجود</h5>
+                                <div class="table-responsive">
+                                    <table class="table table-nowrap align-middle">
+                                        <thead class="table-light"><tr><th>مرتبط با</th><th>نوع</th><th>فایل</th><th>تاریخ ثبت</th><th class="text-center">حذف</th></tr></thead>
+                                        <tbody>
+                                            {% for attachment in existing_attachments %}
+                                            <tr>
+                                                <td><span class="badge bg-light text-body">{{ attachment.source_label }}</span></td>
+                                                <td>{{ attachment.type_label }}</td>
+                                                <td>{% if attachment.file_url %}<a href="{{ attachment.file_url }}" target="_blank">{{ attachment.title|persian_digits }}</a>{% else %}{{ attachment.title|persian_digits }}{% endif %}</td>
+                                                <td>{{ attachment.created_at|date:"Y/m/d H:i"|persian_digits }}</td>
+                                                <td class="text-center"><input class="form-check-input" type="checkbox" name="{{ bundle.attachment_deletion_form.delete_attachments.html_name }}" value="{{ attachment.id }}" aria-label="حذف پیوست {{ attachment.title }}"></td>
+                                            </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <div class="alert alert-warning py-2"><i class="ri-information-line me-1"></i> موارد علامت‌خورده پس از ذخیره از پرونده حذف می‌شوند.</div>
+                                {% endif %}
+
+                                <div class="authoring-submit-panel">
+                                    <div>
+                                        <h5 class="fs-15 mb-1">ثبت نهایی اطلاعات</h5>
+                                        <p class="text-muted mb-0">همه تب‌ها هنگام ثبت دوباره در سرور اعتبارسنجی می‌شوند.</p>
+                                    </div>
+                                    <button type="submit" class="btn btn-success btn-label left">
+                                        <i class="ri-save-3-line label-icon align-middle fs-16"></i> {{ submit_label }}
+                                    </button>
+                                </div>
+                                <div class="authoring-tab-actions border-0 mt-2 pt-2">
+                                    <button type="button" class="btn btn-light btn-label right" data-previous-tab="authoring-documents-tab"><i class="ri-arrow-right-line label-icon align-middle fs-16"></i> بازگشت</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% include "claims_dashboard/velzon/partials/footer.html" %}
+</div>
+{% endblock content %}
+
+{% block extra_js %}
+<script src="{% static 'velzon/libs/choices.js/public/assets/scripts/choices.min.js' %}"></script>
+<script src="{% static 'claims_dashboard/js/claim-authoring.js' %}"></script>
+{% endblock extra_js %}

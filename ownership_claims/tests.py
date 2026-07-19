@@ -107,6 +107,11 @@ class OwnershipClaimModelTests(TestCase):
         self.assertEqual(parsed, date(2024, 8, 2))
         self.assertEqual(format_jalali(parsed), "1403/05/12")
 
+    def test_optional_jalali_date_field_normalizes_blank_to_none(self):
+        field = JalaliDateFormField(required=False)
+
+        self.assertIsNone(field.clean(""))
+
 
 class DashboardDemoDataCommandTests(TestCase):
     def setUp(self):

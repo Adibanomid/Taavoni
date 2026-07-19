@@ -31,6 +31,7 @@ from .forms import (
     RegisteredOwnershipDeedForm,
     UnionCardForm,
 )
+from .deletion_services import DeletionBlockedError, delete_claim_aggregate, delete_member_aggregate
 from .presentation import badge_class, format_jalali, yes_no
 
 
@@ -606,7 +607,11 @@ def update_claim(pk, data):
 
 
 def delete_claim(pk):
-    get_object_or_404(OwnershipClaim, pk=pk).delete()
+    claim = get_object_or_404(OwnershipClaim.objects.select_related("member"), pk=pk)
+    try:
+        return delete_claim_aggregate(claim)
+    except DeletionBlockedError as exc:
+        raise ServiceValidationError({"delete": [str(exc)]}, status_code=409) from exc
 
 
 MEMBER_SORTS = {
@@ -697,7 +702,11 @@ def update_member(pk, data):
 
 
 def delete_member(pk):
-    get_object_or_404(Member, pk=pk).delete()
+    member = get_object_or_404(Member, pk=pk)
+    try:
+        return delete_member_aggregate(member)
+    except DeletionBlockedError as exc:
+        raise ServiceValidationError({"delete": [str(exc)]}, status_code=409) from exc
 
 
 def list_claim_payments(claim_pk):

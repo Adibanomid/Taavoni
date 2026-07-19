@@ -10,9 +10,12 @@
             {% include "claims_dashboard/velzon/partials/page-title.html" with title="اعضا" %}
 
             <div class="card">
-                <div class="card-header align-items-center d-flex">
+                <div class="card-header align-items-center d-flex gap-2">
                     <h4 class="card-title mb-0 flex-grow-1">فهرست اعضا</h4>
                     <span class="badge bg-primary-subtle text-primary">{{ pagination.total_items|persian_value }} عضو</span>
+                    <a href="{% url 'claims_dashboard:member_create_page' %}" class="btn btn-sm btn-primary">
+                        <i class="ri-user-add-line align-bottom me-1"></i> عضو جدید
+                    </a>
                 </div>
                 <div class="card-body">
                     <form method="get" class="row g-2 mb-3">

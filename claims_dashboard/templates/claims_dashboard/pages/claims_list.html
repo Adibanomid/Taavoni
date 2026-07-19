@@ -11,9 +11,12 @@
 
             <div class="card">
                 <div class="card-header border-0">
-                    <div class="d-flex align-items-center">
+                    <div class="d-flex align-items-center gap-2">
                         <h4 class="card-title mb-0 flex-grow-1">فهرست پرونده ها</h4>
                         <span class="badge bg-primary-subtle text-primary">{{ pagination.total_items|persian_value }} پرونده</span>
+                        <a href="{% url 'claims_dashboard:claim_create_page' %}" class="btn btn-sm btn-primary">
+                            <i class="ri-add-line align-bottom me-1"></i> پرونده جدید
+                        </a>
                     </div>
                 </div>
                 <div class="card-body border border-dashed border-end-0 border-start-0">
@@ -142,7 +145,7 @@
                                     <th class="text-center">مدارک</th>
                                     <th>مجموع پرداختی (تومان)</th>
                                     <th>مانده بدهی (تومان)</th>
-                                    <th class="text-end">مشاهده</th>
+                                    <th class="text-end">عملیات</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -168,6 +171,9 @@
                                     <td class="text-end">
                                         <a href="{% url 'claims_dashboard:claim_page' claim.id %}" class="btn btn-sm btn-soft-primary" title="مشاهده پرونده">
                                             <i class="ri-eye-line"></i>
+                                        </a>
+                                        <a href="{% url 'claims_dashboard:claim_edit_page' claim.id %}" class="btn btn-sm btn-soft-secondary" title="ویرایش پرونده">
+                                            <i class="ri-pencil-line"></i>
                                         </a>
                                     </td>
                                 </tr>

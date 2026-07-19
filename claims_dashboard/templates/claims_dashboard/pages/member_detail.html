@@ -9,6 +9,15 @@
         <div class="container-fluid">
             {% include "claims_dashboard/velzon/partials/page-title.html" with title="جزئیات عضو" %}
 
+            <div class="d-flex justify-content-end gap-2 mb-3">
+                <button type="button" class="btn btn-soft-danger" data-bs-toggle="modal" data-bs-target="#deleteMemberModal">
+                    <i class="ri-delete-bin-line align-bottom me-1"></i> حذف عضو
+                </button>
+                <a href="{% url 'claims_dashboard:claim_create_page' %}?member={{ member.id }}" class="btn btn-primary">
+                    <i class="ri-file-add-line align-bottom me-1"></i> ساخت پرونده برای این عضو
+                </a>
+            </div>
+
             <div class="row">
                 <div class="col-xl-4">
                     <div class="card">
@@ -65,5 +74,37 @@
         </div>
     </div>
     {% include "claims_dashboard/velzon/partials/footer.html" %}
+</div>
+
+<div class="modal fade zoomIn" id="deleteMemberModal" tabindex="-1" aria-labelledby="deleteMemberModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="deleteMemberModalLabel">تأیید حذف عضو</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="بستن"></button>
+            </div>
+            <form method="post" action="{% url 'claims_dashboard:member_delete_page' member.id %}">
+                {% csrf_token %}
+                <div class="modal-body text-center">
+                    <div class="avatar-md mx-auto mb-3">
+                        <span class="avatar-title bg-danger-subtle text-danger rounded-circle fs-2"><i class="ri-user-unfollow-line"></i></span>
+                    </div>
+                    <h5>{{ member.full_name }} حذف شود؟</h5>
+                    {% if member.claim_count %}
+                    <div class="alert alert-warning text-start mt-3 mb-0">
+                        <i class="ri-alert-line me-1 align-middle"></i>
+                        این عضو به {{ member.claim_count|persian_value }} پرونده متصل است و تا زمانی که پرونده‌ها وجود دارند قابل حذف نیست.
+                    </div>
+                    {% else %}
+                    <p class="text-muted mb-0">شماره‌های تماس و پیوست‌های این عضو نیز حذف می‌شوند. این عملیات قابل بازگشت نیست.</p>
+                    {% endif %}
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">انصراف</button>
+                    <button type="submit" class="btn btn-danger"{% if member.claim_count %} disabled{% endif %}><i class="ri-delete-bin-line align-bottom me-1"></i> حذف قطعی عضو</button>
+                </div>
+            </form>
+        </div>
+    </div>
 </div>
 {% endblock content %}

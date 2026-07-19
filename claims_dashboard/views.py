@@ -1,12 +1,23 @@
 import json
 
+from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
 from django.http import JsonResponse
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
+from ownership_claims.models import Member, OwnershipClaim
+
 from . import services
+from .authoring_forms import ClaimAuthoringBundle, MemberAuthoringBundle
+from .authoring_services import (
+    claim_attachment_queryset,
+    claim_attachment_rows,
+    save_claim_bundle,
+    save_member_bundle,
+)
 from .dashboard_services import build_dashboard
+from .deletion_services import DeletionBlockedError, delete_claim_aggregate, delete_member_aggregate
 
 
 def pagination_context(request, pagination):
@@ -72,6 +83,87 @@ def claim_page(request, pk):
 
 
 @staff_member_required
+@require_http_methods(["GET", "POST"])
+def claim_create_page(request):
+    initial_member = None
+    member_pk = request.GET.get("member")
+    if member_pk:
+        initial_member = get_object_or_404(Member, pk=member_pk)
+
+    bundle = ClaimAuthoringBundle(
+        data=request.POST or None,
+        files=request.FILES or None,
+        initial_member=initial_member,
+    )
+    if request.method == "POST" and bundle.is_valid():
+        claim = save_claim_bundle(bundle, request.user)
+        messages.success(request, "پرونده و اطلاعات وابسته با موفقیت ثبت شد.")
+        return redirect("claims_dashboard:claim_page", pk=claim.pk)
+
+    return render(
+        request,
+        "claims_dashboard/pages/claim_form.html",
+        {
+            "bundle": bundle,
+            "claim": None,
+            "existing_attachments": [],
+            "page_title": "ساخت پرونده جدید",
+            "submit_label": "ثبت پرونده",
+        },
+    )
+
+
+@staff_member_required
+@require_http_methods(["GET", "POST"])
+def claim_edit_page(request, pk):
+    claim = get_object_or_404(
+        OwnershipClaim.objects.select_related("member", "land_allocation_reference").prefetch_related("payments"),
+        pk=pk,
+    )
+    attachments = claim_attachment_queryset(claim)
+    bundle = ClaimAuthoringBundle(
+        data=request.POST or None,
+        files=request.FILES or None,
+        instance=claim,
+        attachment_queryset=attachments,
+    )
+    if request.method == "POST" and bundle.is_valid():
+        claim = save_claim_bundle(bundle, request.user)
+        messages.success(request, "پرونده و اطلاعات وابسته با موفقیت ویرایش شد.")
+        return redirect("claims_dashboard:claim_page", pk=claim.pk)
+
+    return render(
+        request,
+        "claims_dashboard/pages/claim_form.html",
+        {
+            "bundle": bundle,
+            "claim": claim,
+            "existing_attachments": claim_attachment_rows(claim, queryset=attachments),
+            "page_title": f"ویرایش پرونده {claim.file_number}",
+            "submit_label": "ذخیره تغییرات",
+        },
+    )
+
+
+@staff_member_required
+@require_http_methods(["POST"])
+def claim_delete_page(request, pk):
+    claim = get_object_or_404(OwnershipClaim.objects.select_related("member"), pk=pk)
+    delete_member = request.POST.get("delete_member") == "1"
+    try:
+        result = delete_claim_aggregate(claim, delete_member=delete_member)
+    except DeletionBlockedError as exc:
+        messages.error(request, str(exc))
+        return redirect("claims_dashboard:claim_page", pk=pk)
+
+    if result["member_deleted"]:
+        messages.success(request, "پرونده و عضو وابسته به‌طور کامل حذف شدند.")
+    else:
+        messages.success(request, "پرونده و تمام اطلاعات وابسته به آن حذف شدند؛ عضو حفظ شد.")
+    return redirect("claims_dashboard:claims_page")
+
+
+@staff_member_required
 @require_http_methods(["GET"])
 def members_page(request):
     data = services.list_members(request.GET)
@@ -95,6 +187,39 @@ def member_page(request, pk):
             "member": services.get_member_detail(pk),
         },
     )
+
+
+@staff_member_required
+@require_http_methods(["GET", "POST"])
+def member_create_page(request):
+    bundle = MemberAuthoringBundle(data=request.POST or None, files=request.FILES or None)
+    if request.method == "POST" and bundle.is_valid():
+        member = save_member_bundle(bundle, request.user)
+        messages.success(request, "عضو جدید با موفقیت ثبت شد.")
+        return redirect("claims_dashboard:member_page", pk=member.pk)
+
+    return render(
+        request,
+        "claims_dashboard/pages/member_form.html",
+        {
+            "bundle": bundle,
+            "page_title": "ساخت عضو جدید",
+        },
+    )
+
+
+@staff_member_required
+@require_http_methods(["POST"])
+def member_delete_page(request, pk):
+    member = get_object_or_404(Member, pk=pk)
+    try:
+        delete_member_aggregate(member)
+    except DeletionBlockedError as exc:
+        messages.error(request, str(exc))
+        return redirect("claims_dashboard:member_page", pk=pk)
+
+    messages.success(request, "عضو، شماره‌های تماس و پیوست‌های وابسته به‌طور کامل حذف شدند.")
+    return redirect("claims_dashboard:members_page")
 
 
 @staff_member_required

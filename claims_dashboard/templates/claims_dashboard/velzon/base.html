@@ -26,6 +26,17 @@
         {% block content %}{% endblock content %}
     </div>
 
+    {% if messages %}
+    <div class="position-fixed top-0 start-0 p-3" style="z-index: 1090; max-width: 420px;">
+        {% for message in messages %}
+        <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show shadow" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="بستن"></button>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
     <script src="{% static 'velzon/libs/bootstrap/dist/js/bootstrap.bundle.min.js' %}"></script>
     <script src="{% static 'velzon/libs/simplebar/dist/simplebar.min.js' %}"></script>
     <script src="{% static 'velzon/libs/node-waves/dist/waves.min.js' %}"></script>
