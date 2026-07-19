@@ -6,6 +6,7 @@ __pycache__/
 # Django/local runtime
 db.sqlite3
 media/
+backups/
 
 # Environment and secrets
 .env

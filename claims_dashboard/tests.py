@@ -198,7 +198,7 @@ class ClaimsDashboardServiceTests(TestCase):
             distribution,
         )
 
-    def test_dashboard_builds_all_chart_and_work_queue_contracts(self):
+    def test_dashboard_builds_all_chart_and_work_queue_payloads(self):
         dashboard = dashboard_services.build_dashboard({})
 
         self.assertEqual(dashboard["summary_cards"][0]["value"], 1)

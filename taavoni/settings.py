@@ -28,10 +28,8 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    'contracts.apps.ContractsConfig',
     'ownership_claims.apps.OwnershipClaimsConfig',
     'claims_dashboard.apps.ClaimsDashboardConfig',
-    'reports',
     'django.contrib.humanize',
 ]
 
@@ -57,7 +55,6 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
-                # "reports.context_processors.dashboard_report",
             ],
         },
     },
@@ -123,26 +120,6 @@ JAZZMIN_SETTINGS = {
     # "site_logo_classes": "img-circle",
 
     "show_ui_builder": False,
-
-    "custom_links": {
-        "contracts": [
-            {
-                "name": "گزارش عضو",
-                "url": "/admin/reports/member/",
-                "icon": "fas fa-user",
-            },
-            {
-                "name": "گزارش کلی",
-                "url": "/admin/reports/all_members/",
-                "icon": "fas fa-chart-bar",
-            },
-            {
-                "name": "داشبورد",
-                "url": "/admin/reports/dashboard/",
-                "icon": "fas fa-chart-pie",
-            },
-        ]
-    }
 
 }
 
