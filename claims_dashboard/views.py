@@ -2,7 +2,7 @@ import json
 
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
-from django.http import JsonResponse
+from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods
@@ -28,6 +28,15 @@ from .lookup_services import (
     get_allocation_reference,
     list_accounts,
     list_allocation_references,
+)
+from .import_forms import ExcelImportUploadForm
+from .import_services import (
+    ImportCommitBlocked,
+    ImportWorkflowError,
+    commit_staged_import,
+    preview_staged_import,
+    report_file,
+    stage_workbook,
 )
 
 
@@ -378,6 +387,66 @@ def allocation_reference_delete_page(request, pk):
 @require_http_methods(["GET"])
 def reports_page(request):
     return render(request, "claims_dashboard/pages/reports_index.html")
+
+
+@staff_member_required
+@require_http_methods(["GET", "POST"])
+def excel_import_page(request):
+    form = ExcelImportUploadForm(request.POST or None, request.FILES or None)
+    import_data = None
+    if request.method == "POST" and form.is_valid():
+        try:
+            token = stage_workbook(form.cleaned_data["workbook"], form.importer_options())
+            import_data = preview_staged_import(token)
+        except (ImportWorkflowError, ValueError, OSError) as exc:
+            form.add_error(None, str(exc))
+    return render(
+        request,
+        "claims_dashboard/pages/excel_import.html",
+        {"form": form, "import_data": import_data},
+    )
+
+
+@staff_member_required
+@require_http_methods(["POST"])
+def excel_import_commit(request):
+    token = request.POST.get("token", "")
+    form = ExcelImportUploadForm()
+    try:
+        import_data = commit_staged_import(token)
+    except ImportCommitBlocked as exc:
+        import_data = exc.page_data
+        messages.error(request, str(exc))
+    except (ImportWorkflowError, ValueError, OSError) as exc:
+        messages.error(request, str(exc))
+        return redirect("claims_dashboard:excel_import_page")
+    else:
+        messages.success(request, "ورود اطلاعات با موفقیت انجام و گزارش تطبیق نهایی ساخته شد.")
+    return render(
+        request,
+        "claims_dashboard/pages/excel_import.html",
+        {"form": form, "import_data": import_data},
+    )
+
+
+@staff_member_required
+@require_http_methods(["GET"])
+def excel_import_report(request):
+    try:
+        path = report_file(request.GET.get("token", ""), request.GET.get("format", ""))
+    except ImportWorkflowError as exc:
+        raise Http404(str(exc)) from exc
+    content_types = {
+        ".json": "application/json",
+        ".csv": "text/csv",
+        ".md": "text/markdown",
+    }
+    return FileResponse(
+        path.open("rb"),
+        as_attachment=True,
+        filename=path.name,
+        content_type=content_types.get(path.suffix, "application/octet-stream"),
+    )
 
 
 def json_body(request):

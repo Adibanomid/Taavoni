@@ -37,6 +37,9 @@ urlpatterns = [
         name="allocation_reference_delete_page",
     ),
     path("reports/", views.reports_page, name="reports_page"),
+    path("imports/excel/", views.excel_import_page, name="excel_import_page"),
+    path("imports/excel/commit/", views.excel_import_commit, name="excel_import_commit"),
+    path("imports/excel/report/", views.excel_import_report, name="excel_import_report"),
     path("api/dashboard/summary/", views.dashboard_summary, name="dashboard_summary"),
     path(
         "api/dashboard/charts/status-distribution/",
