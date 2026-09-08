@@ -2,12 +2,20 @@
 __pycache__/
 *.py[cod]
 *$py.class
+.venv/
+venv/
+env/
 
 # Django/local runtime
 db.sqlite3
 media/
 backups/
 import_staging/
+staticfiles/
+
+# Generated frontend/dependency artifacts
+*.map
+node_modules/
 
 # Environment and secrets
 .env
@@ -20,6 +28,12 @@ htmlcov/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+*.log
+*.tmp
+*.bak
+*.backup
+*.swp
+*.swo
 
 # OS/editor
 .DS_Store
