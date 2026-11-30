@@ -1,3 +1,19 @@
+/* Official Vazirmatn Farsi-Digits fonts, unmodified, licensed by the adjacent OFL.txt.
+   All present and future inherited numeric text, input values and chart labels use Persian glyphs. */
+@font-face {
+    font-family: "PersianDigits";
+    src: url("../../velzon/fonts/vazirmatn/Vazirmatn-FD-Regular.woff2") format("woff2");
+    font-weight: 100 500;
+    font-display: swap;
+    unicode-range: U+0030-0039, U+0660-0669, U+06F0-06F9;
+}
+@font-face {
+    font-family: "PersianDigits";
+    src: url("../../velzon/fonts/vazirmatn/Vazirmatn-FD-Bold.woff2") format("woff2");
+    font-weight: 600 900;
+    font-display: swap;
+    unicode-range: U+0030-0039, U+0660-0669, U+06F0-06F9;
+}
 @font-face {
     font-family: "Vazirmatn";
     src: url("../../velzon/fonts/vazirmatn/Vazirmatn-Variable.woff2") format("woff2-variations");
@@ -7,8 +23,8 @@
 }
 
 :root {
-    --vz-font-sans-serif: "Vazirmatn", sans-serif;
-    --vz-body-font-family: "Vazirmatn", sans-serif;
+    --vz-font-sans-serif: "PersianDigits", "Vazirmatn", sans-serif;
+    --vz-body-font-family: "PersianDigits", "Vazirmatn", sans-serif;
 }
 
 body,
@@ -34,5 +50,13 @@ h6,
 .apexcharts-canvas,
 .apexcharts-text,
 .apexcharts-tooltip {
-    font-family: "Vazirmatn", sans-serif !important;
+    font-family: "PersianDigits", "Vazirmatn", sans-serif !important;
+}
+
+code, kbd, samp, pre, .font-monospace {
+    font-family: "PersianDigits", monospace !important;
+}
+
+svg text, .choices__input, .choices__list {
+    font-family: "PersianDigits", "Vazirmatn", sans-serif !important;
 }

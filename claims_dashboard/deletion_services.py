@@ -1,24 +1,21 @@
 import logging
 
-from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
 
 from ownership_claims.models import (
-    Attachment,
+    attachments_manager,
     NotarialTransferDeed,
     PowerOfAttorney,
     RegisteredOwnershipDeed,
-    UnionCard,
 )
 
 
 logger = logging.getLogger(__name__)
 
+# Documents hanging directly off a claim.
 DOCUMENT_RELATIONS = (
-    ("union_card", UnionCard),
-    ("power_of_attorney", PowerOfAttorney),
-    ("notarial_transfer_deed", NotarialTransferDeed),
-    ("registered_ownership_deed", RegisteredOwnershipDeed),
+    ("powers_of_attorney", PowerOfAttorney),
+    ("notarial_transfer_deeds", NotarialTransferDeed),
 )
 
 
@@ -26,63 +23,36 @@ class DeletionBlockedError(Exception):
     pass
 
 
-def _related_or_none(instance, related_name, model):
-    try:
-        return getattr(instance, related_name)
-    except model.DoesNotExist:
-        return None
-
-
 def attachment_queryset_for_targets(targets):
-    target_keys = []
+    rows = []
     for target in targets:
-        if target and target.pk:
-            content_type = ContentType.objects.get_for_model(target, for_concrete_model=False)
-            target_keys.append((content_type.pk, target.pk))
-
-    if not target_keys:
-        return Attachment.objects.none()
-
-    content_type_ids = {content_type_id for content_type_id, _object_id in target_keys}
-    object_ids = {object_id for _content_type_id, object_id in target_keys}
-    candidates = Attachment.objects.filter(content_type_id__in=content_type_ids, object_id__in=object_ids)
-    attachment_ids = [
-        attachment.pk
-        for attachment in candidates.only("pk", "content_type_id", "object_id")
-        if (attachment.content_type_id, attachment.object_id) in target_keys
-    ]
-    return Attachment.objects.filter(pk__in=attachment_ids)
-
-
-def _delete_stored_files(file_references):
-    for storage, file_name in file_references.values():
-        try:
-            if not Attachment.objects.filter(file=file_name).exists():
-                storage.delete(file_name)
-        except Exception:
-            logger.exception("Could not remove deleted attachment file %s", file_name)
+        manager = attachments_manager(target) if target and target.pk else None
+        if manager is not None:
+            rows.extend(manager.all())
+    return rows
 
 
 def delete_attachment_queryset(queryset):
-    attachments = list(queryset.select_related(None).only("pk", "file"))
-    file_references = {}
+    attachments = list(queryset)
     for attachment in attachments:
-        if attachment.file and attachment.file.name:
-            key = (id(attachment.file.storage), attachment.file.name)
-            file_references[key] = (attachment.file.storage, attachment.file.name)
+        attachment.delete()
+    return len(attachments)
 
-    deleted_count, _details = Attachment.objects.filter(pk__in=[item.pk for item in attachments]).delete()
-    if file_references:
-        transaction.on_commit(lambda: _delete_stored_files(file_references))
-    return deleted_count
+
+def _delete_identity_files(file_references):
+    for storage, file_name in file_references:
+        try:
+            storage.delete(file_name)
+        except Exception:
+            logger.exception("Could not remove deleted identity file %s", file_name)
 
 
 def _claim_related_targets(claim):
     targets = [claim, *claim.payments.all()]
-    for related_name, model in DOCUMENT_RELATIONS:
-        document = _related_or_none(claim, related_name, model)
-        if document:
-            targets.append(document)
+    for related_name, _model in DOCUMENT_RELATIONS:
+        targets.extend(getattr(claim, related_name).all())
+    # Registered deeds hang off their بنچاق.
+    targets.extend(RegisteredOwnershipDeed.objects.filter(notarial_transfer_deed__claim=claim))
     return targets
 
 
@@ -91,43 +61,25 @@ def _member_related_targets(member):
 
 
 def _limited_file_numbers(queryset):
-    return list(queryset.order_by("file_number").values_list("file_number", flat=True)[:5])
+    return [str(claim) for claim in queryset.select_related("region").order_by("file_number", "pk")[:5]]
 
 
 @transaction.atomic
-def delete_claim_aggregate(claim, delete_member=False):
-    member = claim.member
-    file_number = claim.file_number
-    member_name = str(member)
-
-    if delete_member:
-        other_claims = member.ownership_claims.exclude(pk=claim.pk)
-        if other_claims.exists():
-            file_numbers = "، ".join(_limited_file_numbers(other_claims))
-            raise DeletionBlockedError(
-                f"حذف انجام نشد؛ عضو در پرونده‌های دیگری استفاده شده است: {file_numbers}"
-            )
-
-        partner_claims = claim.partners.all()
-        if partner_claims.exists():
-            file_numbers = "، ".join(_limited_file_numbers(partner_claims))
-            raise DeletionBlockedError(
-                f"حذف انجام نشد؛ این عضو از طریق پرونده فعلی با پرونده‌های شریک مرتبط است: {file_numbers}"
-            )
+def delete_claim_aggregate(claim):
+    file_number = str(claim)
+    members_display = claim.members_full_name
 
     targets = _claim_related_targets(claim)
-    if delete_member:
-        targets.extend(_member_related_targets(member))
     deleted_attachments = delete_attachment_queryset(attachment_queryset_for_targets(targets))
 
+    # ClaimMembership rows are removed automatically via CASCADE; the members
+    # themselves are independent records (possibly linked to other claims)
+    # and are never deleted as a side-effect of deleting a claim.
     claim.delete()
-    if delete_member:
-        member.delete()
 
     return {
         "file_number": file_number,
-        "member_name": member_name,
-        "member_deleted": delete_member,
+        "members_display": members_display,
         "deleted_attachments": deleted_attachments,
     }
 
@@ -138,7 +90,7 @@ def delete_member_aggregate(member):
     if claims.exists():
         file_numbers = "، ".join(_limited_file_numbers(claims))
         raise DeletionBlockedError(
-            f"حذف عضو انجام نشد؛ ابتدا پرونده‌های وابسته را بررسی یا حذف کنید: {file_numbers}"
+            f"حذف شخص انجام نشد؛ ابتدا عضویت‌های وابسته را بررسی یا حذف کنید: {file_numbers}"
         )
 
     member_name = str(member)

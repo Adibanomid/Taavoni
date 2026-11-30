@@ -31,6 +31,7 @@
     <div class="container-fluid">
       <div id="two-column-menu"></div>
       <ul class="navbar-nav" id="navbar-nav">
+<li class="nav-item"><a class="nav-link menu-link" href="{% url 'claims_dashboard:backups_page' %}"><i class="ri-database-2-line"></i><span>نسخه‌های پشتیبان</span></a></li>
         <li class="menu-title"><span data-key="t-menu">منو</span></li>
 
         <li class="nav-item">
@@ -49,7 +50,7 @@
             href="{% url 'claims_dashboard:claims_page' %}"
           >
             <i class="ri-file-search-line"></i>
-            <span>پرونده های ادعا</span>
+            <span>پرونده های عضویت </span>
           </a>
         </li>
 
@@ -59,7 +60,7 @@
             href="{% url 'claims_dashboard:members_page' %}"
           >
             <i class="ri-team-line"></i>
-            <span>اعضا تعاونی</span>
+            <span>اشخاص دارای عضویت</span>
           </a>
         </li>
 
@@ -85,10 +86,11 @@
         <li class="nav-item">
           <a class="nav-link menu-link" href="{% url 'claims_dashboard:allocation_references_page' %}">
             <i class="ri-map-2-line"></i>
-            <span>شناسه‌های تخصیص زمین</span>
+            <span>منشاءهای تفویض وکالت</span>
           </a>
         </li>
 
+        <li class="nav-item"><a class="nav-link menu-link" href="{% url 'claims_dashboard:regions_page' %}"><i class="ri-map-pin-line"></i><span>مناطق</span></a></li>
         <li class="nav-item">
           <a class="nav-link menu-link" href="{% url 'claims_dashboard:excel_import_page' %}">
             <i class="ri-file-upload-line"></i>

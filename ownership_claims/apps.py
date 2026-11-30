@@ -6,3 +6,6 @@ class OwnershipClaimsConfig(AppConfig):
     name = "ownership_claims"
     verbose_name = "پرونده های ادعای مالکیت"
 
+
+    def ready(self):
+        from . import file_signals  # noqa: F401

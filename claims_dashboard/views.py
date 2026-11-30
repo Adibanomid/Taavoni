@@ -7,20 +7,23 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
-from ownership_claims.models import Account, LandAllocationReference, Member, OwnershipClaim
+from ownership_claims.models import Account, Region, LandAllocationReference, Member, OwnershipClaim, OwnershipClaimStatus
 
+from .pending_uploads import PendingUploads, get_batch, staging_root
 from . import services
 from .authoring_forms import ClaimAuthoringBundle, MemberAuthoringBundle
 from .authoring_services import (
     claim_attachment_queryset,
-    claim_attachment_rows,
+    claim_attachment_sections,
     save_claim_bundle,
     save_member_bundle,
 )
 from .dashboard_services import build_dashboard
+from .templatetags.claims_format import persian_digits
 from .deletion_services import DeletionBlockedError, delete_claim_aggregate, delete_member_aggregate
-from .lookup_forms import AccountManagementForm, AllocationReferenceManagementForm
+from .lookup_forms import RegionManagementForm, AccountManagementForm, AllocationReferenceManagementForm
 from .lookup_services import (
+    list_regions, delete_region,
     LookupDeletionBlockedError,
     delete_account,
     delete_allocation_reference,
@@ -63,6 +66,19 @@ def pagination_context(request, pagination):
     return pagination
 
 
+def claim_filter_context(request):
+    """Template context of the shared filter form (claims list + dashboard)."""
+    filter_options = services.claim_filter_options()
+    return {
+        "filter_options": filter_options,
+        "selected_flags": services._requested_flags(request.GET),
+        "selected_statuses": services._param_list(request.GET, "status"),
+        "selected_regions": services._param_list(request.GET, "region"),
+        "selected_references": services._param_list(request.GET, "allocation_reference"),
+        "active_filters": active_claim_filters(request, filter_options),
+    }
+
+
 @staff_member_required
 @require_http_methods(["GET"])
 def dashboard_page(request):
@@ -71,8 +87,50 @@ def dashboard_page(request):
         "claims_dashboard/pages/dashboard.html",
         {
             "dashboard": build_dashboard(request.GET),
+            **claim_filter_context(request),
         },
     )
+
+
+def active_claim_filters(request, options):
+    """Chips for the running filters of the claims list; each carries the URL
+    that drops just that filter (and the page number)."""
+    def url_without(key, value=None):
+        params = request.GET.copy()
+        params.pop("page", None)
+        if value is None:
+            params.pop(key, None)
+        else:
+            kept = [item for item in params.getlist(key) if item != value]
+            params.setlist(key, kept)
+        return "?" + (params.urlencode() or "clear=1")
+
+    chips = []
+    search = (request.GET.get("q") or "").strip()
+    if search:
+        chips.append({"label": f"جستجو: {search}", "url": url_without("q")})
+
+    def add_group(title, key, choices):
+        selected = [value for value in services._param_list(request.GET, key) if value in choices]
+        if not selected:
+            return
+        if len(selected) == len(choices):
+            chips.append({"label": f"{title}: همه", "url": url_without(key)})
+            return
+        for value in selected:
+            chips.append({"label": f"{title}: {choices[value]}", "url": url_without(key, value)})
+
+    add_group("وضعیت", "status", {o["value"]: o["label"] for o in options["statuses"]})
+    add_group(
+        "منشاء تفویض وکالت",
+        "allocation_reference",
+        {str(o["id"]): persian_digits(o["code"]) for o in options["allocation_references"]},
+    )
+    add_group("منطقه", "region", {str(o["id"]): o["name"] for o in options["regions"]})
+    labels = {o["value"]: o["label"] for o in options["owner_flags"] + options["document_flags"]}
+    for flag in services._requested_flags(request.GET):
+        chips.append({"label": labels[flag], "url": url_without("flag", flag)})
+    return chips
 
 
 @staff_member_required
@@ -84,8 +142,9 @@ def claims_page(request):
         "claims_dashboard/pages/claims_list.html",
         {
             "claims": data["results"],
+            "row_offset": (data["pagination"]["page"] - 1) * data["pagination"]["page_size"],
             "pagination": pagination_context(request, data["pagination"]),
-            "filter_options": services.claim_filter_options(),
+            **claim_filter_context(request),
         },
     )
 
@@ -105,30 +164,76 @@ def claim_page(request, pk):
 @staff_member_required
 @require_http_methods(["GET", "POST"])
 def claim_create_page(request):
-    initial_member = None
-    member_pk = request.GET.get("member")
-    if member_pk:
-        initial_member = get_object_or_404(Member, pk=member_pk)
+    """The create wizard. Unlike editing, creation supports two save actions
+    with identical validation (see ClaimAuthoringBundle.is_valid): "partial"
+    keeps the claim at status=incomplete and redirects back to this same
+    page (bound to the claim via ?draft=<pk>) so the person can keep filling
+    in the remaining stages, while "complete" additionally promotes a still-
+    incomplete claim to "unconfirmed" and takes the person to the claim's
+    detail page. Resuming a draft reuses the same bundle/template plumbing
+    as editing (instance=<the draft>) -- it just isn't considered "editing"
+    an existing, already-confirmed claim in the product sense."""
+    draft_pk = request.POST.get("draft_pk") or request.GET.get("draft")
+    draft_claim = None
+    if draft_pk:
+        draft_claim = (
+            OwnershipClaim.objects.filter(pk=draft_pk, status=OwnershipClaimStatus.INCOMPLETE)
+            .select_related("land_allocation_reference")
+            .prefetch_related("payments", "claim_memberships__member", "powers_of_attorney", "notarial_transfer_deeds__registered_ownership_deeds")
+            .first()
+        )
+        if draft_claim is None and request.method == "GET":
+            messages.warning(request, "پیش‌نویس یافت نشد یا قبلاً ثبت نهایی شده است؛ یک عضویت جدید شروع کنید.")
 
+    initial_member = None
+    if not draft_claim:
+        member_pk = request.GET.get("member")
+        if member_pk:
+            initial_member = get_object_or_404(Member, pk=member_pk)
+
+    attachments = claim_attachment_queryset(draft_claim) if draft_claim else []
+
+    pending = PendingUploads(request, "create:" + str(draft_claim.pk if draft_claim else "new"))
     bundle = ClaimAuthoringBundle(
         data=request.POST or None,
-        files=request.FILES or None,
+        files=pending.files or None,
+        instance=draft_claim,
         initial_member=initial_member,
+        attachment_queryset=attachments,
+        partner_mode=True,
     )
     if request.method == "POST" and bundle.is_valid():
-        claim = save_claim_bundle(bundle, request.user)
-        messages.success(request, "پرونده و اطلاعات وابسته با موفقیت ثبت شد.")
+        action = request.POST.get("action") or "complete"
+        try:
+            claim = save_claim_bundle(bundle, request.user)
+        finally:
+            pending.close()
+        pending.clear()
+        if action == "partial":
+            messages.success(request, "این بخش با موفقیت ذخیره شد؛ می‌توانید ادامه دهید.")
+            return redirect(f"{reverse('claims_dashboard:claim_create_page')}?draft={claim.pk}")
+
+        if claim.status == OwnershipClaimStatus.INCOMPLETE:
+            claim.status = OwnershipClaimStatus.UNCONFIRMED
+            claim.save(update_fields=["status"])
+        messages.success(request, "عضویت و اطلاعات وابسته با موفقیت ثبت نهایی شد.")
         return redirect("claims_dashboard:claim_page", pk=claim.pk)
+
+    if request.method == "POST":
+        pending.retain()
 
     return render(
         request,
-        "claims_dashboard/pages/claim_form.html",
+        "claims_dashboard/pages/claim_create_form.html",
         {
             "bundle": bundle,
-            "claim": None,
-            "existing_attachments": [],
-            "page_title": "ساخت پرونده جدید",
-            "submit_label": "ثبت پرونده",
+            **pending.context(),
+            "claim": draft_claim,
+            "attachment_sections": claim_attachment_sections(
+                draft_claim, queryset=attachments,
+                selected=request.POST.getlist("attachments-delete_attachments"),
+            ),
+            "page_title": "ساخت عضویت جدید",
         },
     )
 
@@ -137,29 +242,45 @@ def claim_create_page(request):
 @require_http_methods(["GET", "POST"])
 def claim_edit_page(request, pk):
     claim = get_object_or_404(
-        OwnershipClaim.objects.select_related("member", "land_allocation_reference").prefetch_related("payments"),
+        OwnershipClaim.objects.select_related("land_allocation_reference").prefetch_related("payments", "claim_memberships__member", "powers_of_attorney", "notarial_transfer_deeds__registered_ownership_deeds"),
         pk=pk,
     )
     attachments = claim_attachment_queryset(claim)
+    pending = PendingUploads(request, "edit:" + str(claim.pk))
     bundle = ClaimAuthoringBundle(
         data=request.POST or None,
-        files=request.FILES or None,
+        files=pending.files or None,
         instance=claim,
         attachment_queryset=attachments,
+        partner_mode=True,
     )
     if request.method == "POST" and bundle.is_valid():
-        claim = save_claim_bundle(bundle, request.user)
-        messages.success(request, "پرونده و اطلاعات وابسته با موفقیت ویرایش شد.")
+        try:
+            claim = save_claim_bundle(bundle, request.user)
+        finally:
+            pending.close()
+        pending.clear()
+        messages.success(request, "عضویت و اطلاعات وابسته با موفقیت ویرایش شد.")
+        if request.POST.get("action") == "partial":
+            return redirect("claims_dashboard:claim_edit_page", pk=claim.pk)
         return redirect("claims_dashboard:claim_page", pk=claim.pk)
+
+    if request.method == "POST":
+        pending.retain()
 
     return render(
         request,
-        "claims_dashboard/pages/claim_form.html",
+        "claims_dashboard/pages/claim_create_form.html",
         {
             "bundle": bundle,
+            **pending.context(),
             "claim": claim,
-            "existing_attachments": claim_attachment_rows(claim, queryset=attachments),
-            "page_title": f"ویرایش پرونده {claim.file_number}",
+            "is_edit": True,
+            "attachment_sections": claim_attachment_sections(
+                claim, queryset=attachments,
+                selected=request.POST.getlist("attachments-delete_attachments"),
+            ),
+            "page_title": f"ویرایش عضویت {claim}",
             "submit_label": "ذخیره تغییرات",
         },
     )
@@ -168,18 +289,14 @@ def claim_edit_page(request, pk):
 @staff_member_required
 @require_http_methods(["POST"])
 def claim_delete_page(request, pk):
-    claim = get_object_or_404(OwnershipClaim.objects.select_related("member"), pk=pk)
-    delete_member = request.POST.get("delete_member") == "1"
+    claim = get_object_or_404(OwnershipClaim, pk=pk)
     try:
-        result = delete_claim_aggregate(claim, delete_member=delete_member)
+        delete_claim_aggregate(claim)
     except DeletionBlockedError as exc:
         messages.error(request, str(exc))
         return redirect("claims_dashboard:claim_page", pk=pk)
 
-    if result["member_deleted"]:
-        messages.success(request, "پرونده و عضو وابسته به‌طور کامل حذف شدند.")
-    else:
-        messages.success(request, "پرونده و تمام اطلاعات وابسته به آن حذف شدند؛ عضو حفظ شد.")
+    messages.success(request, "عضویت و تمام اطلاعات وابسته به آن حذف شدند؛ اشخاص مرتبط حفظ شدند.")
     return redirect("claims_dashboard:claims_page")
 
 
@@ -215,7 +332,7 @@ def member_create_page(request):
     bundle = MemberAuthoringBundle(data=request.POST or None, files=request.FILES or None)
     if request.method == "POST" and bundle.is_valid():
         member = save_member_bundle(bundle, request.user)
-        messages.success(request, "عضو جدید با موفقیت ثبت شد.")
+        messages.success(request, "شخص جدید با موفقیت ثبت شد.")
         return redirect("claims_dashboard:member_page", pk=member.pk)
 
     return render(
@@ -223,7 +340,7 @@ def member_create_page(request):
         "claims_dashboard/pages/member_form.html",
         {
             "bundle": bundle,
-            "page_title": "ساخت عضو جدید",
+            "page_title": "ساخت شخص جدید",
         },
     )
 
@@ -238,7 +355,7 @@ def member_delete_page(request, pk):
         messages.error(request, str(exc))
         return redirect("claims_dashboard:member_page", pk=pk)
 
-    messages.success(request, "عضو، شماره‌های تماس و پیوست‌های وابسته به‌طور کامل حذف شدند.")
+    messages.success(request, "شخص، شماره‌های تماس و پیوست‌های وابسته به‌طور کامل حذف شدند.")
     return redirect("claims_dashboard:members_page")
 
 
@@ -333,16 +450,16 @@ def allocation_reference_create_page(request):
     form = AllocationReferenceManagementForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         reference = form.save()
-        messages.success(request, "شناسه تخصیص زمین جدید با موفقیت ثبت شد.")
+        messages.success(request, "منشاء تفویض وکالت جدید با موفقیت ثبت شد.")
         return redirect("claims_dashboard:allocation_reference_edit_page", pk=reference.pk)
     return render(
         request,
         "claims_dashboard/pages/lookup_form.html",
         {
             "form": form,
-            "page_title": "ساخت شناسه تخصیص زمین",
+            "page_title": "ساخت منشاء تفویض وکالت",
             "page_icon": "ri-map-2-line",
-            "submit_label": "ثبت شناسه تخصیص",
+            "submit_label": "ثبت منشاء تفویض وکالت",
             "cancel_url": reverse("claims_dashboard:allocation_references_page"),
         },
     )
@@ -355,14 +472,14 @@ def allocation_reference_edit_page(request, pk):
     form = AllocationReferenceManagementForm(request.POST or None, instance=reference)
     if request.method == "POST" and form.is_valid():
         form.save()
-        messages.success(request, "شناسه تخصیص زمین با موفقیت ویرایش شد.")
+        messages.success(request, "منشاء تفویض وکالت با موفقیت ویرایش شد.")
         return redirect("claims_dashboard:allocation_reference_edit_page", pk=reference.pk)
     return render(
         request,
         "claims_dashboard/pages/lookup_form.html",
         {
             "form": form,
-            "page_title": f"ویرایش شناسه تخصیص {reference.code}",
+            "page_title": f"ویرایش منشاء تفویض وکالت {reference.code}",
             "page_icon": "ri-map-2-line",
             "submit_label": "ذخیره تغییرات",
             "cancel_url": reverse("claims_dashboard:allocation_references_page"),
@@ -379,7 +496,7 @@ def allocation_reference_delete_page(request, pk):
     except LookupDeletionBlockedError as exc:
         messages.error(request, str(exc))
     else:
-        messages.success(request, "شناسه تخصیص زمین با موفقیت حذف شد.")
+        messages.success(request, "منشاء تفویض وکالت با موفقیت حذف شد.")
     return redirect("claims_dashboard:allocation_references_page")
 
 
@@ -593,6 +710,29 @@ def claim_document_detail(request, claim_pk, document_type):
 
 
 @staff_member_required
+@require_http_methods(["GET", "PUT", "PATCH", "DELETE"])
+def claim_document_item_detail(request, claim_pk, document_type, document_pk):
+    if request.method == "GET":
+        return handle_service_call(
+            lambda pk, doc_type, doc_pk: {"document": services.get_claim_document(pk, doc_type, doc_pk)},
+            claim_pk,
+            document_type,
+            document_pk,
+        )
+    if request.method in {"PUT", "PATCH"}:
+        return handle_json_service_call(
+            request, services.update_claim_document, claim_pk, document_type, document_pk=document_pk
+        )
+    return handle_service_call(
+        lambda pk, doc_type, doc_pk: (services.delete_claim_document(pk, doc_type, doc_pk) or {}),
+        claim_pk,
+        document_type,
+        document_pk,
+        status=204,
+    )
+
+
+@staff_member_required
 @require_http_methods(["GET"])
 def duplicate_report(request):
     return ok({"results": services.duplicate_report()})
@@ -608,3 +748,93 @@ def missing_documents_report(request):
 @require_http_methods(["GET"])
 def missing_payments_report(request):
     return ok({"results": services.missing_payments_report()})
+
+
+@staff_member_required
+@require_http_methods(["GET"])
+def pending_upload(request, batch_id, file_id):
+    import mimetypes
+    batch = get_batch(request, batch_id)
+    item = next((item for item in batch["files"] if item["id"] == file_id), None) if batch else None
+    if item is None:
+        raise Http404
+    path = staging_root() / batch_id / file_id
+    if not path.is_file():
+        raise Http404
+    content_type = mimetypes.guess_type(item["name"])[0] or "application/octet-stream"
+    inline = content_type in {"image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp"}
+    response = FileResponse(path.open("rb"), as_attachment=not inline,
+                            filename=item["name"], content_type=content_type if inline else "application/octet-stream")
+    response["Cache-Control"] = "private, no-store"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@staff_member_required
+@require_http_methods(["GET"])
+def regions_page(request):
+    data = list_regions(request.GET)
+    return render(
+        request,
+        "claims_dashboard/pages/regions_list.html",
+        {
+            "regions": data["items"],
+            "pagination": pagination_context(request, data["pagination"]),
+        },
+    )
+
+
+@staff_member_required
+@require_http_methods(["GET", "POST"])
+def region_create_page(request):
+    form = RegionManagementForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        reference = form.save()
+        messages.success(request, "منطقه جدید با موفقیت ثبت شد.")
+        return redirect("claims_dashboard:region_edit_page", pk=reference.pk)
+    return render(
+        request,
+        "claims_dashboard/pages/lookup_form.html",
+        {
+            "form": form,
+            "page_title": "ساخت منطقه",
+            "page_icon": "ri-map-2-line",
+            "submit_label": "ثبت منطقه",
+            "cancel_url": reverse("claims_dashboard:regions_page"),
+        },
+    )
+
+
+@staff_member_required
+@require_http_methods(["GET", "POST"])
+def region_edit_page(request, pk):
+    reference = get_object_or_404(Region, pk=pk)
+    form = RegionManagementForm(request.POST or None, instance=reference)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "منطقه با موفقیت ویرایش شد.")
+        return redirect("claims_dashboard:region_edit_page", pk=reference.pk)
+    return render(
+        request,
+        "claims_dashboard/pages/lookup_form.html",
+        {
+            "form": form,
+            "page_title": f"ویرایش منطقه {reference.name}",
+            "page_icon": "ri-map-2-line",
+            "submit_label": "ذخیره تغییرات",
+            "cancel_url": reverse("claims_dashboard:regions_page"),
+        },
+    )
+
+
+@staff_member_required
+@require_http_methods(["POST"])
+def region_delete_page(request, pk):
+    reference = get_object_or_404(Region, pk=pk)
+    try:
+        delete_region(reference)
+    except LookupDeletionBlockedError as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(request, "منطقه با موفقیت حذف شد.")
+    return redirect("claims_dashboard:regions_page")

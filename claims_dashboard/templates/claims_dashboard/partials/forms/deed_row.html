@@ -1,0 +1,64 @@
+{# One بنچاق (ntd = its form) with the nested registered-deed formset ntd.registered_formset. #}
+{% with nested=ntd.registered_formset %}
+<div class="authoring-repeatable-row authoring-ntd-row{% if ntd.DELETE.value %} d-none{% endif %}" data-ntd-row>
+    {{ ntd.id }}
+    <div class="d-none" data-ntd-delete>{{ ntd.DELETE }}</div>
+    <div class="d-flex align-items-center justify-content-between mb-3">
+        <h6 class="mb-0"><i class="ri-file-text-line align-bottom me-1"></i>بنچاق <span data-ntd-number>{{ row_number }}</span></h6>
+        <button type="button" class="btn btn-sm btn-soft-danger" data-remove-ntd title="حذف بنچاق و سندهای ثبتی آن">
+            <i class="ri-delete-bin-line align-bottom me-1"></i> حذف بنچاق
+        </button>
+    </div>
+    <div class="row g-3">
+        <div class="col-xl-6 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=ntd.transferor_name %}</div>
+        <div class="col-xl-6 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=ntd.transferee_name %}</div>
+        <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=ntd.deed_number %}</div>
+        <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=ntd.date %}</div>
+        <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=ntd.deed_serial %}</div>
+        <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=ntd.notary_office_number %}</div>
+        <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=ntd.notary_city %}</div>
+        <div class="col-xl-5 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=ntd.attachments %}</div>
+    </div>
+    {% for error in ntd.non_field_errors %}<div class="text-danger small mb-2">{{ error }}</div>{% endfor %}
+
+    <div class="authoring-ntd-registered mt-3">
+        <div class="d-flex align-items-center justify-content-between mb-2">
+            <h6 class="fs-14 mb-0"><i class="ri-shield-check-line align-bottom me-1"></i>اسناد مالکیت ثبتی این بنچاق</h6>
+        </div>
+        {{ nested.management_form }}
+        {% if nested.non_form_errors %}<div class="alert alert-danger">{{ nested.non_form_errors }}</div>{% endif %}
+        <div class="authoring-repeatable-list" data-formset="{{ nested.prefix }}">
+            {% for deed_form in nested.forms %}
+            <div class="authoring-repeatable-row{% if deed_form.DELETE.value %} d-none{% endif %}" data-form-row>
+                {{ deed_form.id }}
+                <div class="d-none">{{ deed_form.DELETE }}</div>
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <h6 class="mb-0">سند مالکیت ثبتی <span data-row-number>{{ forloop.counter }}</span></h6>
+                    <button type="button" class="btn btn-sm btn-soft-danger" data-remove-form title="حذف سند">
+                        <i class="ri-delete-bin-line align-bottom me-1"></i> حذف
+                    </button>
+                </div>
+                {% include "claims_dashboard/partials/forms/registered_deed_fields.html" with deed_form=deed_form %}
+                {% for error in deed_form.non_field_errors %}<div class="text-danger small mb-2">{{ error }}</div>{% endfor %}
+            </div>
+            {% endfor %}
+        </div>
+        <button type="button" class="btn btn-sm btn-soft-primary mt-2" data-add-form="{{ nested.prefix }}">
+            <i class="ri-add-line align-bottom me-1"></i> افزودن سند مالکیت ثبتی
+        </button>
+        <template id="{{ nested.prefix }}-empty-form">
+            <div class="authoring-repeatable-row" data-form-row>
+                {{ nested.empty_form.id }}
+                <div class="d-none">{{ nested.empty_form.DELETE }}</div>
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <h6 class="mb-0">سند مالکیت ثبتی <span data-row-number></span></h6>
+                    <button type="button" class="btn btn-sm btn-soft-danger" data-remove-form title="حذف سند">
+                        <i class="ri-delete-bin-line align-bottom me-1"></i> حذف
+                    </button>
+                </div>
+                {% include "claims_dashboard/partials/forms/registered_deed_fields.html" with deed_form=nested.empty_form %}
+            </div>
+        </template>
+    </div>
+</div>
+{% endwith %}

@@ -1,0 +1,92 @@
+<div class="mb-3">
+    <h5 class="fs-15 mb-1">وکالتنامه‌ها</h5>
+    <p class="text-muted mb-0">در صورت نیاز می‌توانید چند وکالتنامه به‌ترتیب زمانی اضافه کنید.</p>
+</div>
+
+{{ bundle.poa_formset.management_form }}
+{% if bundle.poa_formset.non_form_errors %}
+<div class="alert alert-danger">{{ bundle.poa_formset.non_form_errors }}</div>
+{% endif %}
+{% if not bundle.poa_formset.forms %}
+<p class="text-muted small">هنوز وکالتنامه‌ای افزوده نشده؛ با دکمهٔ «افزودن وکالتنامه» شروع کنید.</p>
+{% endif %}
+<div class="authoring-repeatable-list" data-formset="poa" data-poa-chain>
+    {% for poa_form in bundle.poa_formset.forms %}
+    <div class="authoring-repeatable-row{% if poa_form.DELETE.value %} d-none{% endif %}" data-form-row>
+        {{ poa_form.id }}
+        <div class="d-none">{{ poa_form.DELETE }}</div>
+        <div class="d-none">{{ poa_form.sequence }}</div>
+        <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+            <h6 class="mb-0">وکالتنامه <span data-row-number>{{ forloop.counter }}</span></h6>
+            <button type="button" class="btn btn-sm btn-soft-danger" data-remove-form title="حذف وکالتنامه">
+                <i class="ri-delete-bin-line align-bottom me-1"></i> حذف
+            </button>
+        </div>
+        <div class="row g-3">
+            <div class="col-xl-6 col-md-6">
+                <div class="mb-3">
+                    <label class="form-label" for="{{ poa_form.principal_name.id_for_label }}">موکل<span class="text-danger ms-1">*</span> <i class="ri-lock-2-line text-muted ms-1 d-none" data-poa-lock-icon title="قفل شده"></i></label>
+                    {{ poa_form.principal_name }}
+                    <div class="form-text" data-poa-principal-help>نام موکل این وکالتنامه.</div>
+                    {% for error in poa_form.principal_name.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                </div>
+            </div>
+            <div class="col-xl-6 col-md-6">
+                <div class="mb-3">
+                    <label class="form-label" for="{{ poa_form.attorney_name.id_for_label }}">وکیل<span class="text-danger ms-1">*</span> <i class="ri-lock-2-line text-muted ms-1 d-none" data-poa-lock-icon title="قفل شده"></i></label>
+                    {{ poa_form.attorney_name }}
+                    <div class="form-text" data-poa-attorney-help>نام وکیل این وکالتنامه.</div>
+                    {% for error in poa_form.attorney_name.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                </div>
+            </div>
+            <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=poa_form.poa_number %}</div>
+            <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=poa_form.date %}</div>
+            <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=poa_form.poa_serial %}</div>
+            <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=poa_form.notary_office_number %}</div>
+            <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=poa_form.notary_city %}</div>
+            <div class="col-xl-5 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=poa_form.attachments %}</div>
+        </div>
+        {% for error in poa_form.non_field_errors %}<div class="text-danger small mb-2">{{ error }}</div>{% endfor %}
+    </div>
+    {% endfor %}
+</div>
+
+<button type="button" class="btn btn-sm btn-soft-primary mt-3" data-add-form="poa">
+    <i class="ri-add-line align-bottom me-1"></i> افزودن وکالتنامه
+</button>
+
+<template id="poa-empty-form">
+    <div class="authoring-repeatable-row" data-form-row>
+        {{ bundle.poa_formset.empty_form.id }}
+        <div class="d-none">{{ bundle.poa_formset.empty_form.DELETE }}</div>
+        <div class="d-none">{{ bundle.poa_formset.empty_form.sequence }}</div>
+        <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+            <h6 class="mb-0">وکالتنامه <span data-row-number></span></h6>
+            <button type="button" class="btn btn-sm btn-soft-danger" data-remove-form title="حذف وکالتنامه">
+                <i class="ri-delete-bin-line align-bottom me-1"></i> حذف
+            </button>
+        </div>
+        <div class="row g-3">
+            <div class="col-xl-6 col-md-6">
+                <div class="mb-3">
+                    <label class="form-label" for="{{ bundle.poa_formset.empty_form.principal_name.id_for_label }}">موکل<span class="text-danger ms-1">*</span> <i class="ri-lock-2-line text-muted ms-1 d-none" data-poa-lock-icon title="قفل شده"></i></label>
+                    {{ bundle.poa_formset.empty_form.principal_name }}
+                    <div class="form-text" data-poa-principal-help>نام موکل این وکالتنامه.</div>
+                </div>
+            </div>
+            <div class="col-xl-6 col-md-6">
+                <div class="mb-3">
+                    <label class="form-label" for="{{ bundle.poa_formset.empty_form.attorney_name.id_for_label }}">وکیل<span class="text-danger ms-1">*</span> <i class="ri-lock-2-line text-muted ms-1 d-none" data-poa-lock-icon title="قفل شده"></i></label>
+                    {{ bundle.poa_formset.empty_form.attorney_name }}
+                    <div class="form-text" data-poa-attorney-help>نام وکیل این وکالتنامه.</div>
+                </div>
+            </div>
+            <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.poa_formset.empty_form.poa_number %}</div>
+            <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.poa_formset.empty_form.date %}</div>
+            <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.poa_formset.empty_form.poa_serial %}</div>
+            <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.poa_formset.empty_form.notary_office_number %}</div>
+            <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.poa_formset.empty_form.notary_city %}</div>
+            <div class="col-xl-5 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.poa_formset.empty_form.attachments %}</div>
+        </div>
+    </div>
+</template>

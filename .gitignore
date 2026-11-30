@@ -11,6 +11,7 @@ db.sqlite3
 media/
 backups/
 import_staging/
+upload_staging/
 staticfiles/
 
 # Generated frontend/dependency artifacts
@@ -20,6 +21,8 @@ node_modules/
 # Environment and secrets
 .env
 .env.*
+!.env.example
+!.env.sample
 *.sqlite3
 
 # Tooling
@@ -40,3 +43,13 @@ htmlcov/
 Thumbs.db
 .idea/
 .vscode/
+
+
+# SQLite sidecar files and database snapshots
+*.sqlite3-wal
+*.sqlite3-shm
+*.sqlite3-journal
+
+# Local distribution archives
+/*.zip
+/dist/

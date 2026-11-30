@@ -1,184 +1,77 @@
 {% extends "claims_dashboard/velzon/base.html" %}
+{% load static %}
 {% load claims_format %}
 
-{% block title %}پرونده های ادعا{% endblock title %}
+{% block title %}عضویت ها{% endblock title %}
+
+{% block extra_css %}
+<link href="{% static 'claims_dashboard/css/claim-filters.css' %}" rel="stylesheet" type="text/css">
+<style>
+    .claim-row { cursor: pointer; }
+    .claim-row:hover > td { background-color: var(--vz-primary-bg-subtle, rgba(64, 81, 137, .08)); }
+    .claim-row:focus-visible { outline: 2px solid var(--vz-primary, #405189); outline-offset: -2px; }
+    .claim-members-cell { max-width: 220px; }
+    .claims-floating-header { position: fixed; overflow: hidden; z-index: 999; pointer-events: none; box-shadow: 0 2px 4px rgba(0,0,0,.12); }
+    .claims-floating-header table { table-layout: fixed; position: absolute; top: 0; }
+</style>
+{% endblock extra_css %}
 
 {% block content %}
 <div class="main-content">
     <div class="page-content">
         <div class="container-fluid">
-            {% include "claims_dashboard/velzon/partials/page-title.html" with title="پرونده های ادعا" %}
+            {% include "claims_dashboard/velzon/partials/page-title.html" with title="عضویت ها" %}
 
             <div class="card">
-                <div class="card-header border-0">
-                    <div class="d-flex align-items-center gap-2">
-                        <h4 class="card-title mb-0 flex-grow-1">فهرست پرونده ها</h4>
-                        <span class="badge bg-primary-subtle text-primary">{{ pagination.total_items|persian_value }} پرونده</span>
-                        <a href="{% url 'claims_dashboard:claim_create_page' %}" class="btn btn-sm btn-primary">
-                            <i class="ri-add-line align-bottom me-1"></i> پرونده جدید
-                        </a>
-                    </div>
-                </div>
-                <div class="card-body border border-dashed border-end-0 border-start-0">
-                    <form method="get">
-                        <div class="row g-2 align-items-end mb-4">
-                        <div class="col-xl-7 col-lg-8">
-                            <label for="claim-search" class="form-label">جستجو</label>
-                            <div class="search-box">
-                                <input id="claim-search" type="text" name="q" value="{{ request.GET.q }}" class="form-control search" placeholder="پرونده، عضو، مدرک یا پرداخت">
-                                <i class="ri-search-line search-icon"></i>
-                            </div>
-                        </div>
-                        <div class="col-auto">
-                            <button type="submit" class="btn btn-primary"><i class="ri-search-line align-bottom me-1"></i> جستجو</button>
-                        </div>
-                        </div>
-
-                        <div class="row g-3 align-items-end">
-                        <div class="col-xl-2 col-lg-3 col-md-6">
-                            <label for="claim-status" class="form-label">وضعیت ادعا</label>
-                            <select id="claim-status" name="status" class="form-select">
-                                <option value="">همه وضعیت ها</option>
-                                {% for option in filter_options.statuses %}
-                                <option value="{{ option.value }}"{% if request.GET.status == option.value %} selected{% endif %}>{{ option.label }}</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                        <div class="col-xl-2 col-lg-3 col-md-6">
-                            <label for="allocation-reference" class="form-label">شناسه تخصیص</label>
-                            <select id="allocation-reference" name="allocation_reference" class="form-select">
-                                <option value="">همه شناسه ها</option>
-                                {% for option in filter_options.allocation_references %}
-                                <option value="{{ option.id }}"{% if request.GET.allocation_reference == option.id|stringformat:"s" %} selected{% endif %}>{{ option.code|persian_digits }}</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                        <div class="col-xl-2 col-lg-3 col-md-6">
-                            <label for="primary-evidence" class="form-label">منشاء اصلی ادعا</label>
-                            <select id="primary-evidence" name="primary_evidence_type" class="form-select">
-                                <option value="">همه منشاءها</option>
-                                {% for option in filter_options.evidence_types %}
-                                <option value="{{ option.value }}"{% if request.GET.primary_evidence_type == option.value %} selected{% endif %}>{{ option.label }}</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                        <div class="col-xl-2 col-lg-3 col-md-6">
-                            <label for="claim-sort" class="form-label">مرتب سازی</label>
-                            <select id="claim-sort" name="sort" class="form-select">
-                                {% for option in filter_options.sorts %}
-                                <option value="{{ option.value }}"{% if request.GET.sort == option.value or not request.GET.sort and option.value == "-updated_at" %} selected{% endif %}>{{ option.label }}</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-
-                        <div class="col-xl-2 col-lg-3 col-md-6">
-                            <label for="has-card" class="form-label">کارت تعاونی</label>
-                            <select id="has-card" name="has_card" class="form-select">
-                                <option value="">همه</option>
-                                <option value="true"{% if request.GET.has_card == "true" %} selected{% endif %}>دارد</option>
-                                <option value="false"{% if request.GET.has_card == "false" %} selected{% endif %}>ندارد</option>
-                            </select>
-                        </div>
-                        <div class="col-xl-2 col-lg-3 col-md-6">
-                            <label for="has-poa" class="form-label">وکالتنامه</label>
-                            <select id="has-poa" name="has_poa" class="form-select">
-                                <option value="">همه</option>
-                                <option value="true"{% if request.GET.has_poa == "true" %} selected{% endif %}>دارد</option>
-                                <option value="false"{% if request.GET.has_poa == "false" %} selected{% endif %}>ندارد</option>
-                            </select>
-                        </div>
-                        <div class="col-xl-2 col-lg-3 col-md-6">
-                            <label for="has-notarial" class="form-label">بنچاق</label>
-                            <select id="has-notarial" name="has_notarial_deed" class="form-select">
-                                <option value="">همه</option>
-                                <option value="true"{% if request.GET.has_notarial_deed == "true" %} selected{% endif %}>دارد</option>
-                                <option value="false"{% if request.GET.has_notarial_deed == "false" %} selected{% endif %}>ندارد</option>
-                            </select>
-                        </div>
-                        <div class="col-xl-2 col-lg-3 col-md-6">
-                            <label for="has-registered" class="form-label">سند مالکیت ثبتی</label>
-                            <select id="has-registered" name="has_registered_deed" class="form-select">
-                                <option value="">همه</option>
-                                <option value="true"{% if request.GET.has_registered_deed == "true" %} selected{% endif %}>دارد</option>
-                                <option value="false"{% if request.GET.has_registered_deed == "false" %} selected{% endif %}>ندارد</option>
-                            </select>
-                        </div>
-                        <div class="col-xl-2 col-lg-3 col-md-6">
-                            <label for="has-payment" class="form-label">پرداخت</label>
-                            <select id="has-payment" name="has_payment" class="form-select">
-                                <option value="">همه</option>
-                                <option value="true"{% if request.GET.has_payment == "true" %} selected{% endif %}>دارد</option>
-                                <option value="false"{% if request.GET.has_payment == "false" %} selected{% endif %}>ندارد</option>
-                            </select>
-                        </div>
-                        <div class="col-auto">
-                            <label for="page-size" class="form-label small">ردیف</label>
-                            <select id="page-size" name="page_size" class="form-select form-select-sm">
-                                <option value="50"{% if pagination.page_size == 50 %} selected{% endif %}>{{ "50"|persian_digits }}</option>
-                                <option value="100"{% if pagination.page_size == 100 %} selected{% endif %}>{{ "100"|persian_digits }}</option>
-                                <option value="250"{% if pagination.page_size == 250 %} selected{% endif %}>{{ "250"|persian_digits }}</option>
-                                <option value="500"{% if pagination.page_size == 500 %} selected{% endif %}>{{ "500"|persian_digits }}</option>
-                            </select>
-                        </div>
-                        <div class="col-xl-2 col-lg-3 col-md-6 d-flex gap-2">
-                            <button type="submit" class="btn btn-primary flex-grow-1">
-                                <i class="ri-filter-3-line align-bottom me-1"></i> اعمال
-                            </button>
-                            <a href="{% url 'claims_dashboard:claims_page' %}" class="btn btn-light" title="پاک کردن فیلترها">
-                                <i class="ri-refresh-line"></i>
-                            </a>
-                        </div>
-                        </div>
-                    </form>
+                <div class="card-body">
+                    {% include "claims_dashboard/partials/claim_filters.html" with form_id="claims-filter-form" storage_key="claims_list_query" show_search=True show_actions=True show_sort=True total_items=pagination.total_items %}
                 </div>
 
                 <div class="card-body p-0">
-                    <div class="table-responsive">
-                        <table class="table table-hover table-nowrap align-middle mb-0">
+                    <div class="table-responsive" id="claims-table-scroll">
+                        <table id="claims-table" class="table table-hover table-nowrap align-middle mb-0">
                             <thead class="table-light">
                                 <tr>
-                                    <th>شماره پرونده</th>
-                                    <th>عضو</th>
-                                    <th>شناسه تخصیص</th>
+                                    <th data-row-number hidden scope="col">ردیف</th><th>شماره عضویت</th><th>منطقه</th>
+                                    <th>شخص</th>
+                                    <th>منشاء تفویض وکالت</th>
                                     <th>مساحت</th>
                                     <th>وضعیت</th>
-                                    <th class="text-center">مدارک</th>
-                                    <th>مجموع پرداختی (تومان)</th>
-                                    <th>مانده بدهی (تومان)</th>
-                                    <th class="text-end">عملیات</th>
+                                    <th class="text-center">عضو اصلی</th>
+                                    <th class="text-center">عضو وزارت تعاون</th>
+                                    <th class="text-center">مستندات</th>
+                                    <th>مجموع واریزی</th>
+                                    <th>مانده بدهی</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {% for claim in claims %}
-                                <tr>
-                                    <td class="fw-medium">{{ claim.file_number|persian_digits }}</td>
-                                    <td>
-                                        <a href="{% url 'claims_dashboard:member_page' claim.member.id %}" class="text-body fw-medium">{{ claim.member.full_name }}</a>
+                                <tr class="claim-row" data-href="{% url 'claims_dashboard:claim_page' claim.id %}" tabindex="0" role="link">
+                                    <td data-row-number hidden>{{ forloop.counter|add:row_offset|persian_digits }}</td>
+                                    <td class="fw-medium">{{ claim.file_number|persian_digits }}</td><td>{{ claim.region.name|default:"-" }}</td>
+                                    <td class="claim-members-cell">
+                                        {% for member in claim.members %}
+                                        <span class="fw-medium d-block text-truncate" title="{{ member.full_name }}">{{ member.full_name }}</span>
+                                        {% empty %}<span class="text-muted">-</span>{% endfor %}
                                     </td>
                                     <td>{% if claim.land_allocation_reference %}{{ claim.land_allocation_reference.code|persian_digits }}{% else %}-{% endif %}</td>
                                     <td>{{ claim.allocated_area_sqm|default:"-"|persian_value }}</td>
                                     <td><span class="badge bg-{{ claim.status_badge }}-subtle text-{{ claim.status_badge }}">{{ claim.status_label }}</span></td>
+                                    <td class="text-center">{% if claim.is_primary_member %}<span class="badge bg-success-subtle text-success">بله</span>{% else %}<span class="badge bg-light text-muted">خیر</span>{% endif %}</td>
+                                    <td class="text-center">{% if claim.is_ministry_list_member %}<span class="badge bg-success-subtle text-success">بله</span>{% else %}<span class="badge bg-light text-muted">خیر</span>{% endif %}</td>
                                     <td class="text-center">
                                         <div class="hstack gap-1 flex-wrap justify-content-center">
-                                            <span class="badge {% if claim.has_union_card %}bg-success-subtle text-success{% else %}bg-light text-muted{% endif %}" title="کارت تعاونی">کارت</span>
-                                            <span class="badge {% if claim.has_power_of_attorney %}bg-success-subtle text-success{% else %}bg-light text-muted{% endif %}" title="وکالتنامه">وکالت</span>
-                                            <span class="badge {% if claim.has_notarial_transfer_deed %}bg-success-subtle text-success{% else %}bg-light text-muted{% endif %}" title="بنچاق">بنچاق</span>
-                                            <span class="badge {% if claim.has_registered_ownership_deed %}bg-success-subtle text-success{% else %}bg-light text-muted{% endif %}" title="سند مالکیت ثبتی">ثبتی</span>
+                                            <span class="badge {% if claim.has_union_card %}bg-primary-subtle text-primary{% else %}bg-light text-muted{% endif %}" title="کارت تعاونی">کارت</span>
+                                            <span class="badge {% if claim.has_power_of_attorney %}bg-primary-subtle text-primary{% else %}bg-light text-muted{% endif %}" title="وکالتنامه">وکالت</span>
+                                            <span class="badge {% if claim.has_notarial_transfer_deed %}bg-primary-subtle text-primary{% else %}bg-light text-muted{% endif %}" title="بنچاق">بنچاق</span>
+                                            <span class="badge {% if claim.has_registered_ownership_deed %}bg-primary-subtle text-primary{% else %}bg-light text-muted{% endif %}" title="سند مالکیت ثبتی">ثبتی</span>
                                         </div>
                                     </td>
-                                    <td>{{ claim.total_paid_amount|persian_money }}</td>
-                                    <td>{{ claim.payment_balance|default_if_none:"-"|persian_money }}</td>
-                                    <td class="text-end">
-                                        <a href="{% url 'claims_dashboard:claim_page' claim.id %}" class="btn btn-sm btn-soft-primary" title="مشاهده پرونده">
-                                            <i class="ri-eye-line"></i>
-                                        </a>
-                                        <a href="{% url 'claims_dashboard:claim_edit_page' claim.id %}" class="btn btn-sm btn-soft-secondary" title="ویرایش پرونده">
-                                            <i class="ri-pencil-line"></i>
-                                        </a>
-                                    </td>
+                                    <td>{% if claim.total_paid_amount is None %}-{% else %}{{ claim.total_paid_amount|persian_money }} ریال{% endif %}</td>
+                                    <td>{% if claim.payment_balance is None %}-{% else %}{{ claim.payment_balance|persian_money }} ریال{% endif %}</td>
                                 </tr>
                                 {% empty %}
-                                <tr><td colspan="9" class="text-center text-muted py-5">پرونده ای با این شرایط یافت نشد.</td></tr>
+                                <tr><td data-empty-claims colspan="11" class="text-center text-muted py-5">عضویتی با این شرایط یافت نشد.</td></tr>
                                 {% endfor %}
                             </tbody>
                         </table>
@@ -186,7 +79,18 @@
                 </div>
                 <div class="card-footer border-0">
                     <div class="d-flex flex-column flex-sm-row align-items-center justify-content-between gap-2">
-                        <div class="text-muted">صفحه {{ pagination.page|persian_value }} از {{ pagination.total_pages|persian_value }}</div>
+                        <div class="d-flex align-items-center gap-2 flex-sm-fill">
+                            <label for="page-size" class="form-label small mb-0 text-nowrap">تعداد ردیف ها</label>
+                            <select id="page-size" name="page_size" form="claims-filter-form" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+                                <option value="50"{% if pagination.page_size == 50 %} selected{% endif %}>{{ "50"|persian_digits }}</option>
+                                <option value="100"{% if pagination.page_size == 100 %} selected{% endif %}>{{ "100"|persian_digits }}</option>
+                                <option value="250"{% if pagination.page_size == 250 %} selected{% endif %}>{{ "250"|persian_digits }}</option>
+                                <option value="500"{% if pagination.page_size == 500 %} selected{% endif %}>{{ "500"|persian_digits }}</option>
+                            </select>
+                            <div class="form-check mb-0 ms-2 text-nowrap"><input id="show-row-numbers" type="checkbox" class="form-check-input"><label class="form-check-label small" for="show-row-numbers">نمایش شماره ردیف</label></div>
+                        </div>
+                        <div class="text-muted text-center flex-sm-fill">صفحه {{ pagination.page|persian_value }} از {{ pagination.total_pages|persian_value }}</div>
+                        <div class="d-flex justify-content-sm-end flex-sm-fill">
                         <ul class="pagination pagination-separated pagination-sm mb-0">
                             <li class="page-item{% if not pagination.has_previous %} disabled{% endif %}">
                                 <a class="page-link" {% if pagination.previous_url %}href="{{ pagination.previous_url }}"{% endif %} aria-label="صفحه قبل"><i class="ri-arrow-right-s-line"></i></a>
@@ -198,6 +102,7 @@
                                 <a class="page-link" {% if pagination.next_url %}href="{{ pagination.next_url }}"{% endif %} aria-label="صفحه بعد"><i class="ri-arrow-left-s-line"></i></a>
                             </li>
                         </ul>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -206,3 +111,22 @@
     {% include "claims_dashboard/velzon/partials/footer.html" %}
 </div>
 {% endblock content %}
+
+{% block extra_js %}
+<script src="{% static 'claims_dashboard/js/claims-list.js' %}"></script>
+<script src="{% static 'claims_dashboard/js/claim-filters.js' %}"></script>
+<script>
+    (function () {
+        document.querySelectorAll("tr.claim-row[data-href]").forEach(function (row) {
+            function open(event) {
+                var url = row.dataset.href;
+                if (event.ctrlKey || event.metaKey || event.button === 1) window.open(url, "_blank");
+                else window.location.href = url;
+            }
+            row.addEventListener("click", open);
+            row.addEventListener("auxclick", function (event) { if (event.button === 1) open(event); });
+            row.addEventListener("keydown", function (event) { if (event.key === "Enter") open(event); });
+        });
+    })();
+</script>
+{% endblock extra_js %}

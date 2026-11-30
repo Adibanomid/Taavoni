@@ -1,0 +1,26 @@
+{# Step 4: the بنچاق rows of a membership. Each بنچاق carries its own nested list of registered ownership deeds (deed_row.html). #}
+<div class="mb-3">
+    <h5 class="fs-15 mb-1">بنچاق‌ها و اسناد مالکیت ثبتی</h5>
+    <p class="text-muted mb-0">هر عضویت می‌تواند چند بنچاق داشته باشد و هر بنچاق می‌تواند چند سند مالکیت ثبتی داشته باشد. ابتدا بنچاق را اضافه کنید، سپس سندهای ثبتی همان بنچاق را زیر آن وارد کنید.</p>
+</div>
+
+{{ bundle.deed_formset.management_form }}
+{% if bundle.deed_formset.non_form_errors %}
+<div class="alert alert-danger">{{ bundle.deed_formset.non_form_errors }}</div>
+{% endif %}
+{% if not bundle.deed_formset.forms %}
+<p class="text-muted small" data-ntd-empty-note>هنوز بنچاقی افزوده نشده؛ با دکمهٔ «افزودن بنچاق» شروع کنید.</p>
+{% endif %}
+<div class="authoring-repeatable-list" data-ntd-list data-ntd-prefix="{{ bundle.deed_formset.prefix }}">
+    {% for ntd_form in bundle.deed_formset.forms %}
+    {% include "claims_dashboard/partials/forms/deed_row.html" with ntd=ntd_form row_number=forloop.counter %}
+    {% endfor %}
+</div>
+
+<button type="button" class="btn btn-sm btn-soft-primary mt-3" data-add-ntd="{{ bundle.deed_formset.prefix }}">
+    <i class="ri-add-line align-bottom me-1"></i> افزودن بنچاق
+</button>
+
+<template id="{{ bundle.deed_formset.prefix }}-empty-form">
+    {% include "claims_dashboard/partials/forms/deed_row.html" with ntd=bundle.deed_formset.empty_form row_number="" %}
+</template>

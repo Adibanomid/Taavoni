@@ -24,11 +24,11 @@ class ExcelImportUploadForm(forms.Form):
         label="شناسه منبع",
         required=False,
         max_length=40,
-        help_text="برای ساخت شماره پرونده‌های پایدار؛ در صورت خالی بودن نام فایل استفاده می‌شود.",
+        help_text="برای ساخت شماره عضویت‌های پایدار؛ در صورت خالی بودن نام فایل استفاده می‌شود.",
         widget=forms.TextInput(attrs={"class": "form-control", "dir": "ltr", "placeholder": "COMPANY-2026"}),
     )
     default_account = forms.ModelChoiceField(
-        label="حساب مقصد همه پرداخت‌ها",
+        label="حساب مقصد همه واریزها",
         required=False,
         queryset=Account.objects.none(),
         help_text="اگر همه اقساط متعلق به یک حساب هستند، آن را انتخاب کنید.",
@@ -47,14 +47,14 @@ class ExcelImportUploadForm(forms.Form):
         widget=forms.Select(attrs={"class": "form-select"}),
     )
     allow_unknown_accounts = forms.BooleanField(
-        label="اجازه ثبت آزمایشی پرداخت با حساب مقصد نامشخص",
+        label="اجازه ثبت آزمایشی واریز با حساب مقصد نامشخص",
         required=False,
         widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
     )
     allow_demo_data = forms.BooleanField(
         label="حالت ارائه هیئت‌مدیره: ورود در کنار داده‌های ساختگی",
         required=False,
-        help_text="هویت‌های واقعی و ساختگی ادغام نمی‌شوند و برخورد نام با عضو DEMO فقط هشدار خواهد بود.",
+        help_text="هویت‌های واقعی و ساختگی ادغام نمی‌شوند و برخورد نام با شخص DEMO فقط هشدار خواهد بود.",
         widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
     )
 

@@ -10,7 +10,7 @@ from django.test import TestCase
 from django.urls import reverse
 from openpyxl import Workbook
 
-from ownership_claims.models import Account, LandAllocationReference, Member, OwnershipClaim, Payment
+from ownership_claims.models import Region, Account, ClaimMembership, LandAllocationReference, Member, OwnershipClaim, Payment
 from ownership_claims.test_excel_import import HEADERS, sample_row
 
 
@@ -117,10 +117,10 @@ class ExcelImportPageTests(TestCase):
         )
 
         self.assertEqual(response.context["import_data"]["preview"].source_key, "BOOK1")
-        self.assertContains(response, "IMPORT-BOOK1-1001")
+        self.assertContains(response, "1001")
 
     def test_blocked_preview_hides_commit_action(self):
-        response = self.preview(sample_row(**{"جمع کل پرداختی عضو پرداختی": 1}))
+        response = self.preview(sample_row(**{"جمع کل واریزی عضو واریزی": 1}))
 
         import_data = response.context["import_data"]
         self.assertGreater(import_data["summary"]["blocking_issues"], 0)
@@ -128,7 +128,7 @@ class ExcelImportPageTests(TestCase):
         self.assertContains(response, "ثبت نهایی اطلاعات")
         self.assertContains(response, 'data-testid="disabled-import-commit"')
         self.assertContains(response, "ثبت نهایی فعلاً غیرفعال است")
-        self.assertContains(response, "جمع پرداختی اعلام‌شده با مجموع اقساط برابر نیست")
+        self.assertContains(response, "جمع واریزی اعلام‌شده با مجموع اقساط برابر نیست")
 
     def test_demo_data_blocks_import_without_presentation_mode(self):
         demo_member = Member.objects.create(
@@ -136,14 +136,15 @@ class ExcelImportPageTests(TestCase):
             first_name="نمونه",
             last_name="ساختگی",
         )
-        OwnershipClaim.objects.create(file_number="DEMO-C-9999", member=demo_member)
+        demo_claim = OwnershipClaim.objects.create(file_number=824762841, region=Region.objects.get_or_create(name="DEMO")[0])
+        ClaimMembership.objects.create(claim=demo_claim, member=demo_member, share=1)
 
         response = self.preview()
 
         import_data = response.context["import_data"]
         self.assertGreater(import_data["summary"]["blocking_issues"], 0)
         self.assertFalse(import_data["commit_ready"])
-        self.assertContains(response, "پرونده ساختگی موجود است")
+        self.assertContains(response, "عضویت ساختگی موجود است")
         self.assertContains(response, "ثبت نهایی اطلاعات")
         self.assertContains(response, 'data-testid="disabled-import-commit"')
 
@@ -157,7 +158,8 @@ class ExcelImportPageTests(TestCase):
             first_name="علی",
             last_name="حسینی",
         )
-        OwnershipClaim.objects.create(file_number="DEMO-C-9999", member=demo_member)
+        demo_claim = OwnershipClaim.objects.create(file_number=824762841, region=Region.objects.get_or_create(name="DEMO")[0])
+        ClaimMembership.objects.create(claim=demo_claim, member=demo_member, share=1)
 
         preview_response = self.preview(allow_demo_data="on")
         import_data = preview_response.context["import_data"]
@@ -176,8 +178,8 @@ class ExcelImportPageTests(TestCase):
         self.assertTrue(commit_response.context["import_data"]["committed"])
         backup_mock.assert_called_once()
         self.assertEqual(OwnershipClaim.objects.count(), 2)
-        self.assertTrue(OwnershipClaim.objects.filter(file_number="DEMO-C-9999").exists())
-        self.assertTrue(OwnershipClaim.objects.filter(file_number="IMPORT-UI-TEST-1001").exists())
+        self.assertTrue(OwnershipClaim.objects.filter(file_number=824762841).exists())
+        self.assertTrue(OwnershipClaim.objects.filter(file_number=1001).exists())
 
     def test_preview_reports_are_downloadable_only_for_staff(self):
         response = self.preview()

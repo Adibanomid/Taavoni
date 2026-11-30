@@ -1,20 +1,20 @@
 {% extends "claims_dashboard/velzon/base.html" %}
 {% load claims_format %}
 
-{% block title %}جزئیات عضو{% endblock title %}
+{% block title %}جزئیات شخص{% endblock title %}
 
 {% block content %}
 <div class="main-content">
     <div class="page-content">
         <div class="container-fluid">
-            {% include "claims_dashboard/velzon/partials/page-title.html" with title="جزئیات عضو" %}
+            {% include "claims_dashboard/velzon/partials/page-title.html" with title="جزئیات شخص" %}
 
             <div class="d-flex justify-content-end gap-2 mb-3">
                 <button type="button" class="btn btn-soft-danger" data-bs-toggle="modal" data-bs-target="#deleteMemberModal">
-                    <i class="ri-delete-bin-line align-bottom me-1"></i> حذف عضو
+                    <i class="ri-delete-bin-line align-bottom me-1"></i> حذف شخص
                 </button>
                 <a href="{% url 'claims_dashboard:claim_create_page' %}?member={{ member.id }}" class="btn btn-primary">
-                    <i class="ri-file-add-line align-bottom me-1"></i> ساخت پرونده برای این عضو
+                    <i class="ri-file-add-line align-bottom me-1"></i> ساخت عضویت برای این شخص
                 </a>
             </div>
 
@@ -22,14 +22,15 @@
                 <div class="col-xl-4">
                     <div class="card">
                         <div class="card-body">
+                            {% if member.photo_url %}<div class="text-center mb-3"><img src="{{ member.photo_url }}" alt="تصویر شخص" class="rounded" style="max-width: 160px; max-height: 200px; object-fit: cover;"></div>{% endif %}
                             <h5 class="card-title mb-3">{{ member.full_name }}</h5>
                             <div class="table-responsive">
                                 <table class="table table-borderless mb-0">
                                     <tbody>
-                                        <tr><th>شماره عضویت</th><td>{{ member.membership_number|persian_digits }}</td></tr>
+                                        <tr><th>شماره پرونده عضویت</th><td>{{ member.claim_file_numbers_display|default:"-"|persian_digits }}</td></tr>
                                         <tr><th>کد ملی</th><td>{{ member.national_id|default:"-"|persian_digits }}</td></tr>
                                         <tr><th>نام پدر</th><td>{{ member.father_name|default:"-" }}</td></tr>
-                                        <tr><th>تعداد پرونده</th><td>{{ member.claim_count|persian_value }}</td></tr>
+                                        <tr><th>تعداد عضویت</th><td>{{ member.claim_count|persian_value }}</td></tr>
                                     </tbody>
                                 </table>
                             </div>
@@ -40,19 +41,27 @@
                 <div class="col-xl-8">
                     <div class="card">
                         <div class="card-header">
-                            <h4 class="card-title mb-0">پرونده های عضو</h4>
+                            <h4 class="card-title mb-0">پیوست‌های هویتی</h4>
+                        </div>
+                        <div class="card-body">
+                            {% include "claims_dashboard/partials/attachment_list.html" with attachments=member.identity_images %}
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <h4 class="card-title mb-0">عضویت های شخص</h4>
                         </div>
                         <div class="card-body">
                             <div class="table-responsive table-card">
                                 <table class="table table-nowrap align-middle mb-0">
                                     <thead class="table-light">
-                                        <tr><th>شماره پرونده</th><th>وضعیت</th><th>مساحت</th><th>پرداخت</th><th></th></tr>
+                                        <tr><th>شماره عضویت</th><th>وضعیت</th><th>مساحت</th><th>واریز</th><th></th></tr>
                                     </thead>
                                     <tbody>
                                         {% for claim in member.claims %}
                                         <tr>
-                                            <td>{{ claim.file_number|persian_digits }}</td>
-                                            <td><span class="badge bg-info-subtle text-info">{{ claim.status }}</span></td>
+                                            <td>{{ claim.file_number_display|persian_digits }}</td>
+                                            <td><span class="badge bg-{{ claim.status_badge }}-subtle text-{{ claim.status_badge }}">{{ claim.status_label }}</span></td>
                                             <td>{{ claim.allocated_area_sqm|default:"-"|persian_value }}</td>
                                             <td>{{ claim.total_paid_amount|default:"0"|persian_money }}</td>
                                             <td class="text-end">
@@ -62,7 +71,7 @@
                                             </td>
                                         </tr>
                                         {% empty %}
-                                        <tr><td colspan="5" class="text-center text-muted py-4">پرونده ای ثبت نشده است</td></tr>
+                                        <tr><td colspan="5" class="text-center text-muted py-4">عضویت ای ثبت نشده است</td></tr>
                                         {% endfor %}
                                     </tbody>
                                 </table>
@@ -80,7 +89,7 @@
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="deleteMemberModalLabel">تأیید حذف عضو</h5>
+                <h5 class="modal-title" id="deleteMemberModalLabel">تأیید حذف شخص</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="بستن"></button>
             </div>
             <form method="post" action="{% url 'claims_dashboard:member_delete_page' member.id %}">
@@ -93,15 +102,15 @@
                     {% if member.claim_count %}
                     <div class="alert alert-warning text-start mt-3 mb-0">
                         <i class="ri-alert-line me-1 align-middle"></i>
-                        این عضو به {{ member.claim_count|persian_value }} پرونده متصل است و تا زمانی که پرونده‌ها وجود دارند قابل حذف نیست.
+                        این شخص به {{ member.claim_count|persian_value }} عضویت متصل است و تا زمانی که عضویت‌ها وجود دارند قابل حذف نیست.
                     </div>
                     {% else %}
-                    <p class="text-muted mb-0">شماره‌های تماس و پیوست‌های این عضو نیز حذف می‌شوند. این عملیات قابل بازگشت نیست.</p>
+                    <p class="text-muted mb-0">شماره‌های تماس و پیوست‌های این شخص نیز حذف می‌شوند. این عملیات قابل بازگشت نیست.</p>
                     {% endif %}
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-light" data-bs-dismiss="modal">انصراف</button>
-                    <button type="submit" class="btn btn-danger"{% if member.claim_count %} disabled{% endif %}><i class="ri-delete-bin-line align-bottom me-1"></i> حذف قطعی عضو</button>
+                    <button type="submit" class="btn btn-danger"{% if member.claim_count %} disabled{% endif %}><i class="ri-delete-bin-line align-bottom me-1"></i> حذف قطعی شخص</button>
                 </div>
             </form>
         </div>

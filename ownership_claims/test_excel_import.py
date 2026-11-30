@@ -17,7 +17,6 @@ from ownership_claims.models import (
     OwnershipClaim,
     Payment,
     PowerOfAttorney,
-    UnionCard,
 )
 
 
@@ -42,24 +41,24 @@ HEADERS = [
     "مبالغ صوری اعمال شده برای هر کارت در حساب های تعاونی",
     "توضیحات (دارای مالکیت /فاقد مالکیت)",
     "عضویت",
-    "جمع کل پرداختی عضو پرداختی",
-    "کسر یا مازاد پرداخت از قیمت کل",
-    "اولین تاریخ پرداخت",
-    "مبلغ اولین پرداختی به حساب تعاونی",
-    "دومین تاریخ پرداخت",
-    "مبلغ دومین پرداختی به حساب تعاونی",
-    "سومین تاریخ پرداخت",
-    "مبلغ سومین پرداختی به حساب تعاونی",
-    "چهارمین تاریخ پرداخت",
-    "مبلغ چهارمین پرداختی به حساب تعاونی",
-    "پنجمین تاریخ پرداخت",
-    "مبلغ پنجمین پرداختی به حساب تعاونی",
-    "ششمین تاریخ پرداخت",
-    "مبلغ ششمین پرداختی به حساب تعاونی",
-    "هفتمین تاریخ پرداخت",
-    "مبلغ هفتمین پرداختی به حساب تعاونی",
-    "هشتمین تاریخ پرداخت",
-    "مبلغ هشتمین پرداختی به حساب تعاونی",
+    "جمع کل واریزی عضو واریزی",
+    "کسر یا مازاد واریز از قیمت کل",
+    "اولین تاریخ واریز",
+    "مبلغ اولین واریزی به حساب تعاونی",
+    "دومین تاریخ واریز",
+    "مبلغ دومین واریزی به حساب تعاونی",
+    "سومین تاریخ واریز",
+    "مبلغ سومین واریزی به حساب تعاونی",
+    "چهارمین تاریخ واریز",
+    "مبلغ چهارمین واریزی به حساب تعاونی",
+    "پنجمین تاریخ واریز",
+    "مبلغ پنجمین واریزی به حساب تعاونی",
+    "ششمین تاریخ واریز",
+    "مبلغ ششمین واریزی به حساب تعاونی",
+    "هفتمین تاریخ واریز",
+    "مبلغ هفتمین واریزی به حساب تعاونی",
+    "هشتمین تاریخ واریز",
+    "مبلغ هشتمین واریزی به حساب تعاونی",
     "نام نفر آخر",
     "فامیلی نفر آخر",
     "در وجه تعاونی",
@@ -87,10 +86,10 @@ def sample_row(**overrides):
         "مبالغ صوری اعمال شده برای هر کارت در حساب های تعاونی": "ندارد",
         "توضیحات (دارای مالکیت /فاقد مالکیت)": "دارای مالکیت",
         "عضویت": "عضو تعاونی",
-        "جمع کل پرداختی عضو پرداختی": 350000,
-        "کسر یا مازاد پرداخت از قیمت کل": 790000,
-        "اولین تاریخ پرداخت": "۷۶/۱۱/۵",
-        "مبلغ اولین پرداختی به حساب تعاونی": 350000,
+        "جمع کل واریزی عضو واریزی": 350000,
+        "کسر یا مازاد واریز از قیمت کل": 790000,
+        "اولین تاریخ واریز": "۷۶/۱۱/۵",
+        "مبلغ اولین واریزی به حساب تعاونی": 350000,
         "نام نفر آخر": "رضا",
         "فامیلی نفر آخر": "نمونه",
         "در وجه تعاونی": 350000,
@@ -99,13 +98,34 @@ def sample_row(**overrides):
     values = []
     for header in HEADERS:
         if header == "واحد":
-            values.append("تومان")
+            values.append("ریال")
         else:
             values.append(data.get(header, ""))
     return values
 
 
 class ExcelClaimImportTests(TestCase):
+    def test_region_suffix_import_is_read_only_in_preview_and_scoped_in_reconciliation(self):
+        from ownership_claims.models import Region
+        rows = [sample_row(id="1001"), sample_row(id="1001-ب", **{"نام": "مریم", "نام خانوادگی": "رضایی"})]
+        importer = self.importer(self.write_workbook(*rows))
+        preview = importer.preview()
+        self.assertEqual(preview.blocking_count, 0, preview.issues)
+        self.assertEqual(Region.objects.count(), 0)
+        result = importer.commit(preview)
+        self.assertEqual(result["created_claims"], 2)
+        self.assertTrue(result["payment_total_matches"])
+        claims = OwnershipClaim.objects.filter(file_number=1001)
+        self.assertEqual(claims.count(), 2)
+        self.assertEqual(claims.filter(region__isnull=True).count(), 1)
+        self.assertEqual(claims.filter(region__name="ب").count(), 1)
+        self.assertEqual(importer.preview().blocking_count, 0)
+
+    def test_import_rejects_canonical_number_region_duplicates(self):
+        rows = [sample_row(id="01001-ب"), sample_row(id="1001/ب", **{"نام": "مریم", "نام خانوادگی": "رضایی"})]
+        preview = self.importer(self.write_workbook(*rows)).preview()
+        self.assertIn("duplicate_claim_number", {issue.code for issue in preview.issues})
+
     def setUp(self):
         self.reference = LandAllocationReference.objects.create(code="66316")
         self.account = Account.objects.create(
@@ -158,6 +178,10 @@ class ExcelClaimImportTests(TestCase):
         self.assertEqual(preview.blocking_count, 0)
         self.assertEqual(preview.rows[0].membership_number, "1001")
         self.assertNotIn("missing_required_column", {issue.code for issue in preview.issues})
+        legacy_headers = [header.replace("واریز", "پرداخت") for header in HEADERS]
+        legacy = self.importer(self.write_workbook(headers=legacy_headers)).preview()
+        self.assertEqual(legacy.blocking_count, 0)
+        self.assertEqual(legacy.rows[0].payment_total, Decimal("350000"))
 
     def test_commit_is_repeatable_and_does_not_create_partial_documents(self):
         path = self.write_workbook()
@@ -170,7 +194,6 @@ class ExcelClaimImportTests(TestCase):
         self.assertEqual(result["created_payments"], 1)
         self.assertTrue(result["payment_total_matches"])
         self.assertEqual(PowerOfAttorney.objects.count(), 0)
-        self.assertEqual(UnionCard.objects.count(), 0)
 
         second_preview = importer.preview()
         self.assertEqual(second_preview.blocking_count, 0)
@@ -198,7 +221,7 @@ class ExcelClaimImportTests(TestCase):
         self.assertIn("unknown_allocation_reference", {issue.code for issue in preview.issues})
 
     def test_payment_total_mismatch_blocks_all_writes(self):
-        path = self.write_workbook(sample_row(**{"جمع کل پرداختی عضو پرداختی": 400000}))
+        path = self.write_workbook(sample_row(**{"جمع کل واریزی عضو واریزی": 400000}))
         importer = self.importer(path)
         preview = importer.preview()
 
@@ -210,14 +233,14 @@ class ExcelClaimImportTests(TestCase):
         self.assertEqual(Payment.objects.count(), 0)
 
     def test_invalid_payment_date_blocks(self):
-        path = self.write_workbook(sample_row(**{"اولین تاریخ پرداخت": "۱۴۰۳/۱۳/۴۰"}))
+        path = self.write_workbook(sample_row(**{"اولین تاریخ واریز": "۱۴۰۳/۱۳/۴۰"}))
 
         preview = self.importer(path).preview()
 
         self.assertIn("invalid_payment_date", {issue.code for issue in preview.issues})
 
     def test_zero_payment_date_is_preserved_as_unknown(self):
-        path = self.write_workbook(sample_row(**{"اولین تاریخ پرداخت": 0}))
+        path = self.write_workbook(sample_row(**{"اولین تاریخ واریز": 0}))
 
         preview = self.importer(path).preview()
 
@@ -283,8 +306,8 @@ class ExcelClaimImportTests(TestCase):
 
         self.assertEqual(preview.blocking_count, 0)
         self.assertEqual(preview.rows[0].action, "skip")
-        self.assertEqual(preview.rows[0].claim_file_number, "IMPORT-TEST-1001")
-        self.assertIn("equivalent_claim_skipped", {issue.code for issue in preview.issues})
+        self.assertEqual(preview.rows[0].claim_file_number, "1001")
+        self.assertIn("existing_claim_skipped", {issue.code for issue in preview.issues})
 
     def test_management_command_dry_run_writes_reports_without_database_changes(self):
         report_dir = Path(self.temp_dir.name) / "reports"
@@ -329,7 +352,7 @@ class ExcelClaimImportTests(TestCase):
 
     @patch("ownership_claims.management.commands.import_ownership_claims.backup_sqlite_database")
     def test_management_command_never_backs_up_or_writes_a_blocked_import(self, backup_mock):
-        path = self.write_workbook(sample_row(**{"جمع کل پرداختی عضو پرداختی": 1}))
+        path = self.write_workbook(sample_row(**{"جمع کل واریزی عضو واریزی": 1}))
 
         with self.assertRaises(CommandError):
             call_command(

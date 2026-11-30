@@ -4,15 +4,17 @@ from datetime import date
 from decimal import Decimal
 from io import StringIO
 
-from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import FieldDoesNotExist
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 
 from .admin import JalaliDateFormField, format_jalali
 from .models import (
-    Attachment,
+    ClaimAttachment,
+    ATTACHMENT_MODELS,
+    attachments_manager,
     Account,
+    ClaimMembership,
     LandAllocationReference,
     Member,
     NotarialTransferDeed,
@@ -20,7 +22,6 @@ from .models import (
     Payment,
     PowerOfAttorney,
     RegisteredOwnershipDeed,
-    UnionCard,
 )
 
 
@@ -34,11 +35,11 @@ class OwnershipClaimModelTests(TestCase):
         )
         self.reference = LandAllocationReference.objects.create(code="66316")
         self.claim = OwnershipClaim.objects.create(
-            file_number="C-1",
-            member=self.member,
+            file_number=1,
             land_allocation_reference=self.reference,
             expected_total_price=Decimal("1140000"),
         )
+        ClaimMembership.objects.create(claim=self.claim, member=self.member, share=1)
 
     def test_claim_payment_totals(self):
         Payment.objects.create(claim=self.claim, amount=Decimal("350000"))
@@ -62,43 +63,69 @@ class OwnershipClaimModelTests(TestCase):
             with self.assertRaises(FieldDoesNotExist):
                 Payment._meta.get_field(field_name)
 
-    def test_zero_or_one_document_of_each_type(self):
-        UnionCard.objects.create(claim=self.claim, card_number="CARD-1")
+    def test_union_card_is_a_boolean_flag_and_documents_support_multiple_rows(self):
+        self.claim.union_card_image.name = "claims/union-card.png"
+        self.claim.save(update_fields=["union_card_image"])
+
         PowerOfAttorney.objects.create(
             claim=self.claim,
-            principal_name="شرکت تعاونی برق",
+            sequence=1,
+            principal_name="شرکت تعاونی مسکن کارگران برق منطقه‌ای تهران",
             attorney_name="احمد علی بهمن پور",
             poa_number="97946",
         )
+        PowerOfAttorney.objects.create(
+            claim=self.claim,
+            sequence=2,
+            principal_name="احمد علی بهمن پور",
+            attorney_name="احمد علی بهمن پور",
+            poa_number="97947",
+        )
         deed = NotarialTransferDeed.objects.create(
             claim=self.claim,
-            transferor_name="شرکت تعاونی برق",
+            transferor_name="شرکت تعاونی مسکن کارگران برق منطقه‌ای تهران",
             transferee_name="احمد علی بهمن پور",
             deed_number="49525",
         )
-        RegisteredOwnershipDeed.objects.create(
+        NotarialTransferDeed.objects.create(
             claim=self.claim,
-            registered_reference="316/1447",
+            transferor_name="احمد علی بهمن پور",
+            transferee_name="علی رضایی",
+            deed_number="49526",
+        )
+        RegisteredOwnershipDeed.objects.create(
+            notarial_transfer_deed=deed,
+            ownership_booklet_number="B-1",
             registered_owner_name="احمد علی بهمن پور",
-            based_on_deed_number="49525",
-            based_on_transfer_deed=deed,
+        )
+        RegisteredOwnershipDeed.objects.create(
+            notarial_transfer_deed=deed,
+            ownership_booklet_number="B-2",
+            registered_owner_name="احمد علی بهمن پور",
         )
 
-        self.assertEqual(self.claim.union_card.card_number, "CARD-1")
-        self.assertEqual(self.claim.power_of_attorney.poa_number, "97946")
-        self.assertEqual(self.claim.notarial_transfer_deed.deed_number, "49525")
-        self.assertEqual(self.claim.registered_ownership_deed.based_on_transfer_deed, deed)
-
-    def test_generic_attachment_can_attach_to_claim(self):
-        content_type = ContentType.objects.get_for_model(OwnershipClaim)
-        attachment = Attachment.objects.create(
-            content_type=content_type,
-            object_id=self.claim.id,
-            file="evidence/test/example.jpg",
-            attachment_type=Attachment.AttachmentType.DOCUMENT_SCAN,
+        self.assertTrue(self.claim.has_union_card)
+        self.assertEqual(self.claim.powers_of_attorney.count(), 2)
+        self.assertEqual(self.claim.powers_of_attorney.order_by("sequence").first().poa_number, "97946")
+        self.assertEqual(self.claim.notarial_transfer_deeds.count(), 2)
+        self.assertEqual(deed.registered_ownership_deeds.count(), 2)
+        # based_on_deed_number always mirrors the parent بنچاق's number...
+        self.assertEqual(
+            set(deed.registered_ownership_deeds.values_list("based_on_deed_number", flat=True)), {"49525"}
         )
+        # ...and follows it when the number is corrected.
+        deed.deed_number = "49999"
+        deed.save()
+        self.assertEqual(
+            set(deed.registered_ownership_deeds.values_list("based_on_deed_number", flat=True)), {"49999"}
+        )
+        # registered deeds without a پلاک ثبتی are allowed; the booklet number is the required one
+        self.assertFalse(RegisteredOwnershipDeed._meta.get_field("ownership_booklet_number").blank)
 
-        self.assertEqual(attachment.content_object, self.claim)
+    def test_attachment_has_explicit_claim_foreign_key(self):
+        attachment = self.claim.attachments.create(file="claims/general/example.jpg")
+        self.assertEqual(attachment.owner, self.claim)
+        self.assertFalse(any(field.name in {"content_type", "object_id", "attachment_type"} for field in attachment._meta.fields))
 
     def test_jalali_date_field_accepts_persian_calendar_input(self):
         field = JalaliDateFormField()
@@ -133,26 +160,89 @@ class DashboardDemoDataCommandTests(TestCase):
 
         self.assertEqual(LandAllocationReference.objects.count(), reference_count)
         self.assertEqual(Member.objects.filter(membership_number__startswith="DEMO-M-").count(), 20)
-        self.assertEqual(OwnershipClaim.objects.filter(file_number__startswith="DEMO-C-").count(), 20)
+        self.assertEqual(OwnershipClaim.objects.filter(region__name="DEMO").count(), 20)
         self.assertEqual(Account.objects.filter(account_number__startswith="DEMO-ACCOUNT-").count(), 4)
-        self.assertTrue(Payment.objects.filter(claim__file_number__startswith="DEMO-C-").exists())
-        self.assertTrue(UnionCard.objects.filter(claim__file_number__startswith="DEMO-C-").exists())
-        self.assertTrue(PowerOfAttorney.objects.filter(claim__file_number__startswith="DEMO-C-").exists())
+        self.assertTrue(Payment.objects.filter(claim__region__name="DEMO").exists())
+        self.assertTrue(OwnershipClaim.objects.filter(region__name="DEMO").exclude(union_card_image="").exists())
+        self.assertTrue(PowerOfAttorney.objects.filter(claim__region__name="DEMO").exists())
         self.assertGreater(
-            PowerOfAttorney.objects.filter(claim__file_number__startswith="DEMO-C-")
+            PowerOfAttorney.objects.filter(claim__region__name="DEMO")
             .exclude(notary_city="")
             .values("notary_city")
             .distinct()
             .count(),
             5,
         )
-        self.assertTrue(NotarialTransferDeed.objects.filter(claim__file_number__startswith="DEMO-C-").exists())
-        self.assertTrue(RegisteredOwnershipDeed.objects.filter(claim__file_number__startswith="DEMO-C-").exists())
-        self.assertTrue(Attachment.objects.exists())
+        self.assertTrue(NotarialTransferDeed.objects.filter(claim__region__name="DEMO").exists())
+        self.assertTrue(RegisteredOwnershipDeed.objects.filter(notarial_transfer_deed__claim__region__name="DEMO").exists())
+        self.assertTrue(ClaimAttachment.objects.exists())
 
         call_command("seed_dashboard_demo", clear=True, stdout=output)
 
         self.assertFalse(Member.objects.filter(membership_number__startswith="DEMO-M-").exists())
-        self.assertFalse(OwnershipClaim.objects.filter(file_number__startswith="DEMO-C-").exists())
+        self.assertFalse(OwnershipClaim.objects.filter(region__name="DEMO").exists())
         self.assertFalse(Account.objects.filter(account_number__startswith="DEMO-ACCOUNT-").exists())
         self.assertEqual(LandAllocationReference.objects.count(), reference_count)
+
+
+class Phase212ModelTests(TestCase):
+    def test_removed_fields_and_shared_document_base(self):
+        for name in ("entitlement_units", "is_free_buyer"):
+            with self.assertRaises(FieldDoesNotExist):
+                OwnershipClaim._meta.get_field(name)
+        for model in (PowerOfAttorney, NotarialTransferDeed, RegisteredOwnershipDeed):
+            for name in ("document_number", "document_date"):
+                with self.assertRaises(FieldDoesNotExist):
+                    model._meta.get_field(name)
+        # All document types support an optional date.
+        for model in (PowerOfAttorney, NotarialTransferDeed, RegisteredOwnershipDeed):
+            self.assertEqual(str(model._meta.get_field("date").verbose_name), "تاریخ")
+        with self.assertRaises(FieldDoesNotExist):
+            RegisteredOwnershipDeed._meta.get_field("registered_reference")
+
+    def test_registered_deeds_belong_to_a_notarial_deed_not_a_claim(self):
+        with self.assertRaises(FieldDoesNotExist):
+            RegisteredOwnershipDeed._meta.get_field("claim")
+        claim = OwnershipClaim.objects.create(file_number=815475293)
+        first = NotarialTransferDeed.objects.create(claim=claim, transferor_name="a", transferee_name="b", deed_number="1")
+        second = NotarialTransferDeed.objects.create(claim=claim, transferor_name="b", transferee_name="c", deed_number="2")
+        deed = RegisteredOwnershipDeed.objects.create(
+            notarial_transfer_deed=second, ownership_booklet_number="X", registered_owner_name="c"
+        )
+        self.assertEqual(deed.claim, claim)
+        self.assertEqual(deed.based_on_deed_number, "2")
+        self.assertEqual(first.registered_ownership_deeds.count(), 0)
+
+    def test_labels(self):
+        self.assertEqual(str(OwnershipClaim._meta.get_field("primary_evidence_type").verbose_name), "مستند اصلی عضویت")
+        self.assertEqual(str(OwnershipClaim._meta.get_field("land_allocation_reference").verbose_name), "منشاء تفویض وکالت")
+        self.assertEqual(str(RegisteredOwnershipDeed._meta.get_field("registered_owner_name").verbose_name), "نام درج شده در سند")
+        self.assertEqual(str(RegisteredOwnershipDeed._meta.get_field("based_on_notary_office_number").verbose_name), "شماره دفترخانه")
+        self.assertEqual(str(NotarialTransferDeed._meta.get_field("deed_number").verbose_name), "شماره بنچاق")
+
+
+class Phase29ModelTests(TestCase):
+    def test_claim_flags_live_on_claim_not_member(self):
+        for name in ("is_primary_member", "is_ministry_list_member"):
+            with self.assertRaises(FieldDoesNotExist):
+                Member._meta.get_field(name)
+            self.assertFalse(OwnershipClaim._meta.get_field(name).default)
+        for name in ("based_on_match_status", "based_on_transfer_deed"):
+            with self.assertRaises(FieldDoesNotExist):
+                RegisteredOwnershipDeed._meta.get_field(name)
+        with self.assertRaises(FieldDoesNotExist):
+            OwnershipClaim._meta.get_field("has_union_card")
+
+    def test_has_union_card_is_derived_from_image(self):
+        claim = OwnershipClaim.objects.create(file_number=867543606)
+        self.assertFalse(claim.has_union_card)
+        claim.union_card_image.name = "claims/card.png"
+        self.assertTrue(claim.has_union_card)
+
+    def test_member_identity_images_are_per_member(self):
+        from .models import MemberIdentityImage
+
+        member = Member.objects.create(membership_number="P29-M", first_name="a", last_name="b")
+        MemberIdentityImage.objects.create(member=member, file="members/x.jpg", original_filename="x.jpg")
+        MemberIdentityImage.objects.create(member=member, file="members/y.jpg", original_filename="y.jpg")
+        self.assertEqual(member.identity_images.count(), 2)

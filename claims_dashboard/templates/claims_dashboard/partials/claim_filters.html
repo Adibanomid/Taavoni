@@ -1,0 +1,123 @@
+{% load claims_format %}
+<script>
+    /* Keep the filters for the browser session (per tab): restore them when
+       the page is opened without a query string. */
+    (function () {
+        try {
+            var key = "{{ storage_key }}";
+            if (window.location.search) sessionStorage.setItem(key, window.location.search);
+            else {
+                var saved = sessionStorage.getItem(key);
+                if (saved) window.location.replace(window.location.pathname + saved);
+            }
+        } catch (e) {}
+    })();
+</script>
+                    <form method="get" id="{{ form_id }}" class="claims-filter-form" data-storage-key="{{ storage_key }}">
+                        {% if show_search %}
+                        <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3">
+                            <div class="d-flex align-items-end gap-2 flex-grow-1" style="max-width: 640px;">
+                                <div class="flex-grow-1">
+                                    <label for="{{ form_id }}-search" class="form-label">جستجو</label>
+                                    <div class="search-box">
+                                        <input id="{{ form_id }}-search" type="text" name="q" value="{{ request.GET.q }}" class="form-control search" placeholder="عضویت، شخص، مدرک یا واریز">
+                                        <i class="ri-search-line search-icon"></i>
+                                    </div>
+                                </div>
+                                <button type="submit" class="btn btn-primary"><i class="ri-search-line align-bottom me-1"></i> جستجو</button>
+                            </div>
+                            {% if show_actions %}
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge bg-primary-subtle text-primary fs-12">{{ total_items|persian_value }} عضویت</span>
+                                <a href="{% url 'claims_dashboard:claim_create_page' %}" class="btn btn-success">
+                                    <i class="ri-add-line align-bottom me-1"></i> عضویت جدید
+                                </a>
+                            </div>
+                            {% endif %}
+                        </div>
+                        {% endif %}
+
+                        <div class="row g-3 align-items-end">
+                        <div class="col-xl-2 col-lg-3 col-md-6">
+                            <label class="form-label">وضعیت پرونده عضویت</label>
+                            <div class="dropdown ms-dropdown" data-name="status">
+                                <button type="button" class="form-select text-start" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">انتخاب وضعیت...</button>
+                                <ul class="dropdown-menu w-100">
+                                    <li><button type="button" class="dropdown-item d-flex justify-content-between align-items-center ms-all">همه<i class="ri-check-line ms-check"></i></button></li>
+                                    {% for option in filter_options.statuses %}
+                                    <li><button type="button" class="dropdown-item d-flex justify-content-between align-items-center ms-option{% if option.value in selected_statuses %} active{% endif %}" data-value="{{ option.value }}">{{ option.label }}<i class="ri-check-line ms-check"></i></button></li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="col-xl-2 col-lg-3 col-md-6">
+                            <label class="form-label">منشاء تفویض وکالت</label>
+                            <div class="dropdown ms-dropdown" data-name="allocation_reference">
+                                <button type="button" class="form-select text-start" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">انتخاب منشاء...</button>
+                                <ul class="dropdown-menu w-100">
+                                    <li><button type="button" class="dropdown-item d-flex justify-content-between align-items-center ms-all">همه<i class="ri-check-line ms-check"></i></button></li>
+                                    {% for option in filter_options.allocation_references %}
+                                    <li><button type="button" class="dropdown-item d-flex justify-content-between align-items-center ms-option{% if option.id|stringformat:"s" in selected_references %} active{% endif %}" data-value="{{ option.id }}">{{ option.code|persian_digits }}<i class="ri-check-line ms-check"></i></button></li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="col-xl-2 col-lg-3 col-md-6">
+                            <label class="form-label">عضو اصلی یا وزارت تعاون</label>
+                            <div class="dropdown ms-dropdown" data-name="flag">
+                                <button type="button" class="form-select text-start" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">انتخاب ویژگی...</button>
+                                <ul class="dropdown-menu w-100">
+                                    {% for option in filter_options.owner_flags %}
+                                    <li><button type="button" class="dropdown-item d-flex justify-content-between align-items-center ms-option{% if option.value in selected_flags %} active{% endif %}" data-value="{{ option.value }}" data-group="owner">{{ option.label }}<i class="ri-check-line ms-check"></i></button></li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="col-xl-2 col-lg-3 col-md-6">
+                            <label class="form-label">مستندات عضویت</label>
+                            <div class="dropdown ms-dropdown" data-name="flag">
+                                <button type="button" class="form-select text-start" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">انتخاب ویژگی...</button>
+                                <ul class="dropdown-menu w-100">
+                                    {% for option in filter_options.document_flags %}
+                                    <li><button type="button" class="dropdown-item d-flex justify-content-between align-items-center ms-option{% if option.value in selected_flags %} active{% endif %}" data-value="{{ option.value }}" data-group="docs">{{ option.label }}<i class="ri-check-line ms-check"></i></button></li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="col-xl-2 col-lg-3 col-md-6">
+                            <label class="form-label">منطقه</label>
+                            <div class="dropdown ms-dropdown" data-name="region">
+                                <button type="button" class="form-select text-start" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">انتخاب منطقه...</button>
+                                <ul class="dropdown-menu w-100">
+                                    <li><button type="button" class="dropdown-item d-flex justify-content-between align-items-center ms-all">همه<i class="ri-check-line ms-check"></i></button></li>
+                                    {% for option in filter_options.regions %}
+                                    <li><button type="button" class="dropdown-item d-flex justify-content-between align-items-center ms-option{% if option.id|stringformat:"s" in selected_regions %} active{% endif %}" data-value="{{ option.id }}">{{ option.name }}<i class="ri-check-line ms-check"></i></button></li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                        </div>
+                        {% if show_sort %}
+                        <div class="col-xl-2 col-lg-3 col-md-6">
+                            <label for="{{ form_id }}-sort" class="form-label">مرتب سازی</label>
+                            <select id="{{ form_id }}-sort" name="sort" class="form-select auto-submit">
+                                {% for option in filter_options.sorts %}
+                                <option value="{{ option.value }}"{% if request.GET.sort == option.value or not request.GET.sort and option.value == "-updated_at" %} selected{% endif %}>{{ option.label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        {% endif %}
+                        </div>
+
+                        <div class="ms-inputs"></div>
+
+                        {% if active_filters %}
+                        <div class="d-flex align-items-center flex-wrap gap-2 mt-3">
+                            {% for chip in active_filters %}
+                            <span class="badge bg-primary-subtle text-primary fs-12 d-inline-flex align-items-center gap-1 filter-chip">
+                                {{ chip.label }}
+                                <a href="{{ chip.url }}" class="btn-close btn-close-sm" aria-label="حذف فیلتر"></a>
+                            </span>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                    </form>

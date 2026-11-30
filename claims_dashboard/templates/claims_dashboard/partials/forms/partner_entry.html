@@ -1,0 +1,53 @@
+{# One "شخص شریک" block on the create page (see PartnerEntry in authoring_forms.py). Entry 1 has no remove button; every entry shares exactly the same parts. #}
+<div class="authoring-repeatable-row authoring-partner-entry{% if entry.is_deleted %} d-none{% endif %}" data-partner-entry data-partner-prefix="{{ entry.prefix }}"{% if entry.is_deleted %} data-partner-deleted="true"{% endif %}>
+    {% if entry.owned_member %}<input type="hidden" name="{{ entry.prefix }}-owned_member" value="{{ entry.owned_member.pk }}">{% endif %}
+    {% if not entry.is_first %}<input type="hidden" name="{{ entry.prefix }}-DELETE" value="{% if entry.is_deleted %}1{% endif %}" data-partner-delete>{% endif %}
+
+    <div class="d-flex align-items-center justify-content-between mb-3">
+        <h5 class="fs-15 mb-0"><i class="ri-user-3-line align-bottom me-1 text-primary"></i> شخص شریک <span data-partner-number>{{ entry.number }}</span></h5>
+        {% if not entry.is_first %}
+        <button type="button" class="btn btn-sm btn-soft-danger" data-remove-partner title="حذف این شخص شریک">
+            <i class="ri-delete-bin-line align-bottom me-1"></i> حذف
+        </button>
+        {% endif %}
+    </div>
+
+    <div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-4 authoring-partner-mode-row">
+      <div>
+        <label class="form-label d-block">روش ثبت این شخص <span class="text-danger">*</span></label>
+        <div class="btn-group authoring-segment" role="group" aria-label="روش ثبت این شخص">
+            <input type="radio" class="btn-check" name="{{ entry.link_form.member_mode.html_name }}" id="{{ entry.prefix }}-mode-new" value="new" data-partner-mode{% if entry.mode == 'new' %} checked{% endif %}>
+            <label class="btn btn-outline-primary" for="{{ entry.prefix }}-mode-new"><i class="ri-user-add-line me-1"></i> ثبت شخص جدید</label>
+            <input type="radio" class="btn-check" name="{{ entry.link_form.member_mode.html_name }}" id="{{ entry.prefix }}-mode-existing" value="existing" data-partner-mode{% if entry.mode == 'existing' %} checked{% endif %}>
+            <label class="btn btn-outline-primary" for="{{ entry.prefix }}-mode-existing"><i class="ri-user-search-line me-1"></i> انتخاب شخص موجود</label>
+        </div>
+        {% for error in entry.link_form.member_mode.errors %}<div class="text-danger small mt-2">{{ error }}</div>{% endfor %}
+      </div>
+      <div class="authoring-partner-share">{% include "claims_dashboard/partials/forms/field.html" with field=entry.share_form.share %}</div>
+    </div>
+
+    <div data-partner-panel="existing"{% if entry.mode != 'existing' %} class="d-none"{% endif %}>
+        <div class="row g-3">
+            <div class="col-xl-6 col-lg-8">{% include "claims_dashboard/partials/forms/field.html" with field=entry.link_form.existing_member %}</div>
+            <div class="col-lg-6">{% include "claims_dashboard/partials/forms/field.html" with field=entry.link_form.existing_member_attachments %}</div>
+        </div>
+    </div>
+
+    <div data-partner-panel="new"{% if entry.mode != 'new' %} class="d-none"{% endif %}>
+        {% for error in entry.member_form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+        <div class="row g-3">
+            <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=entry.member_form.first_name %}</div>
+            <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=entry.member_form.last_name %}</div>
+            <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=entry.member_form.father_name %}</div>
+            <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=entry.member_form.birth_certificate_number %}</div>
+            <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=entry.member_form.national_id %}</div>
+            <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=entry.member_form.birth_date %}</div>
+            <div class="col-xl-6 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=entry.member_form.photo %}{% if entry.member_form.instance.photo %}<a href="{{ entry.member_form.instance.photo.url }}" target="_blank" rel="noopener"><img src="{{ entry.member_form.instance.photo.url }}" alt="تصویر شخص" loading="lazy" class="rounded-circle mb-2" style="width:80px;height:80px;object-fit:cover;"></a>{% endif %}</div>
+            <div class="col-lg-6">{% include "claims_dashboard/partials/forms/field.html" with field=entry.member_form.address %}</div>
+            <div class="col-lg-6">{% include "claims_dashboard/partials/forms/field.html" with field=entry.member_form.attachments %}</div>
+        </div>
+        <div class="authoring-section-divider"></div>
+        {% include "claims_dashboard/partials/forms/partner_phone_formset.html" with formset=entry.phone_formset %}
+        <div class="authoring-section-divider"></div>
+    </div>
+</div>

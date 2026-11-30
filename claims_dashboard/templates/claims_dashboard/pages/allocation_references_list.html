@@ -1,7 +1,7 @@
 {% extends "claims_dashboard/velzon/base.html" %}
 {% load static claims_format %}
 
-{% block title %}شناسه‌های تخصیص زمین{% endblock title %}
+{% block title %}منشاءهای تفویض وکالت{% endblock title %}
 
 {% block extra_css %}<link href="{% static 'claims_dashboard/css/lookup-management.css' %}" rel="stylesheet" type="text/css">{% endblock extra_css %}
 
@@ -9,11 +9,11 @@
 <div class="main-content">
     <div class="page-content">
         <div class="container-fluid">
-            {% include "claims_dashboard/velzon/partials/page-title.html" with title="شناسه‌های تخصیص زمین" %}
+            {% include "claims_dashboard/velzon/partials/page-title.html" with title="منشاءهای تفویض وکالت" %}
 
             <div class="card">
                 <div class="card-header align-items-center d-flex gap-2">
-                    <h4 class="card-title mb-0 flex-grow-1">فهرست شناسه‌های تخصیص زمین</h4>
+                    <h4 class="card-title mb-0 flex-grow-1">فهرست منشاءهای تفویض وکالت</h4>
                     <span class="badge bg-success-subtle text-success">{{ pagination.total_items|persian_value }} شناسه</span>
                     <a href="{% url 'claims_dashboard:allocation_reference_create_page' %}" class="btn btn-sm btn-success">
                         <i class="ri-add-line align-bottom me-1"></i> شناسه جدید
@@ -23,21 +23,21 @@
                     <form method="get" class="row g-2 align-items-end">
                         <div class="col-lg-6">
                             <label class="form-label">جستجو</label>
-                            <input type="search" name="q" value="{{ request.GET.q }}" class="form-control" placeholder="شناسه تخصیص یا توضیحات">
+                            <input type="search" name="q" value="{{ request.GET.q }}" class="form-control" placeholder="منشاء تفویض وکالت یا توضیحات">
                         </div>
                         <div class="col-lg-2 col-md-4">
                             <label class="form-label">وضعیت استفاده</label>
                             <select name="usage" class="form-select">
                                 <option value="">همه</option>
                                 <option value="used"{% if request.GET.usage == "used" %} selected{% endif %}>استفاده‌شده</option>
-                                <option value="unused"{% if request.GET.usage == "unused" %} selected{% endif %}>بدون پرونده</option>
+                                <option value="unused"{% if request.GET.usage == "unused" %} selected{% endif %}>بدون عضویت</option>
                             </select>
                         </div>
                         <div class="col-lg-3 col-md-4">
                             <label class="form-label">مرتب‌سازی</label>
                             <select name="sort" class="form-select">
-                                <option value="code"{% if request.GET.sort == "code" or not request.GET.sort %} selected{% endif %}>شناسه تخصیص</option>
-                                <option value="-claim_count"{% if request.GET.sort == "-claim_count" %} selected{% endif %}>بیشترین پرونده</option>
+                                <option value="code"{% if request.GET.sort == "code" or not request.GET.sort %} selected{% endif %}>منشاء تفویض وکالت</option>
+                                <option value="-claim_count"{% if request.GET.sort == "-claim_count" %} selected{% endif %}>بیشترین عضویت</option>
                                 <option value="-total_claimed_area"{% if request.GET.sort == "-total_claimed_area" %} selected{% endif %}>بیشترین مساحت</option>
                                 <option value="-updated_at"{% if request.GET.sort == "-updated_at" %} selected{% endif %}>آخرین ویرایش</option>
                             </select>
@@ -49,14 +49,14 @@
                     <div class="table-responsive">
                         <table class="table table-hover align-middle mb-0">
                             <thead class="table-light">
-                                <tr><th class="text-nowrap lookup-actions-column">عملیات</th><th>شناسه تخصیص</th><th>توضیحات</th><th class="text-center">پرونده‌ها</th><th>مجموع مساحت ادعاشده</th><th>آخرین ویرایش</th></tr>
+                                <tr><th class="text-nowrap lookup-actions-column">عملیات</th><th>منشاء تفویض وکالت</th><th>توضیحات</th><th class="text-center">عضویت‌ها</th><th>مجموع مساحت ادعاشده</th><th>آخرین ویرایش</th></tr>
                             </thead>
                             <tbody>
                                 {% for reference in references %}
                                 <tr>
                                     <td class="text-nowrap lookup-actions-column">
                                         <a href="{% url 'claims_dashboard:allocation_reference_edit_page' reference.pk %}" class="btn btn-sm btn-soft-primary" title="ویرایش"><i class="ri-pencil-line"></i></a>
-                                        <button type="button" class="btn btn-sm btn-soft-danger lookup-delete-trigger" title="حذف" data-bs-toggle="modal" data-bs-target="#lookupDeleteModal" data-delete-url="{% url 'claims_dashboard:allocation_reference_delete_page' reference.pk %}" data-delete-name="{{ reference.code }}" data-delete-message="این شناسه تخصیص زمین حذف شود؟" data-delete-blocked="{% if reference.claim_count %}true{% else %}false{% endif %}" data-delete-warning="این شناسه در {{ reference.claim_count|persian_value }} پرونده استفاده شده است؛ حذف آن مجاز نیست."><i class="ri-delete-bin-line"></i></button>
+                                        <button type="button" class="btn btn-sm btn-soft-danger lookup-delete-trigger" title="حذف" data-bs-toggle="modal" data-bs-target="#lookupDeleteModal" data-delete-url="{% url 'claims_dashboard:allocation_reference_delete_page' reference.pk %}" data-delete-name="{{ reference.code }}" data-delete-message="این منشاء تفویض وکالت حذف شود؟" data-delete-blocked="{% if reference.claim_count %}true{% else %}false{% endif %}" data-delete-warning="این شناسه در {{ reference.claim_count|persian_value }} عضویت استفاده شده است؛ حذف آن مجاز نیست."><i class="ri-delete-bin-line"></i></button>
                                     </td>
                                     <td class="fw-semibold">{{ reference.code|persian_digits }}</td>
                                     <td class="text-wrap">{{ reference.description|default:"-"|persian_digits }}</td>
@@ -75,7 +75,7 @@
     </div>
     {% include "claims_dashboard/velzon/partials/footer.html" %}
 </div>
-{% include "claims_dashboard/partials/lookup_delete_modal.html" with delete_singular="شناسه تخصیص زمین" %}
+{% include "claims_dashboard/partials/lookup_delete_modal.html" with delete_singular="منشاء تفویض وکالت" %}
 {% endblock content %}
 
 {% block extra_js %}<script src="{% static 'claims_dashboard/js/lookup-management.js' %}"></script>{% endblock extra_js %}

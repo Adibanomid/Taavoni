@@ -1,0 +1,48 @@
+{# Phone numbers of one "شخص شریک" entry on the create page. Same markup as phone_formset.html, but driven by the formset's own prefix so every partner has an independent list. #}
+<div class="mb-3">
+    <h6 class="fs-14 mb-1">شماره‌های تماس</h6>
+    <p class="text-muted mb-0">برای هر شماره، نوع تماس را مشخص کنید.</p>
+</div>
+
+{{ formset.management_form }}
+{% if formset.non_form_errors %}
+<div class="alert alert-danger">{{ formset.non_form_errors }}</div>
+{% endif %}
+<div class="authoring-repeatable-list" data-formset="{{ formset.prefix }}">
+    {% for phone_form in formset.forms %}
+    <div class="authoring-repeatable-row{% if phone_form.DELETE.value %} d-none{% endif %}" data-form-row>
+        {{ phone_form.id }}
+        <div class="d-none">{{ phone_form.DELETE }}</div>
+        <div class="row g-3 align-items-start">
+            <div class="col-lg-6">{% include "claims_dashboard/partials/forms/field.html" with field=phone_form.phone_number %}</div>
+            <div class="col-lg-4">{% include "claims_dashboard/partials/forms/field.html" with field=phone_form.phone_type %}</div>
+            <div class="col-lg-2 pt-lg-4">
+                <button type="button" class="btn btn-sm btn-soft-danger w-100" data-remove-form title="حذف شماره">
+                    <i class="ri-delete-bin-line align-bottom me-1"></i> حذف
+                </button>
+            </div>
+        </div>
+        {% for error in phone_form.non_field_errors %}<div class="text-danger small mb-2">{{ error }}</div>{% endfor %}
+    </div>
+    {% endfor %}
+</div>
+
+<button type="button" class="btn btn-sm btn-soft-primary mt-3" data-add-form="{{ formset.prefix }}">
+    <i class="ri-add-line align-bottom me-1"></i> افزودن شماره
+</button>
+
+<template id="{{ formset.prefix }}-empty-form">
+    <div class="authoring-repeatable-row" data-form-row>
+        {{ formset.empty_form.id }}
+        <div class="d-none">{{ formset.empty_form.DELETE }}</div>
+        <div class="row g-3 align-items-start">
+            <div class="col-lg-6">{% include "claims_dashboard/partials/forms/field.html" with field=formset.empty_form.phone_number %}</div>
+            <div class="col-lg-4">{% include "claims_dashboard/partials/forms/field.html" with field=formset.empty_form.phone_type %}</div>
+            <div class="col-lg-2 pt-lg-4">
+                <button type="button" class="btn btn-sm btn-soft-danger w-100" data-remove-form title="حذف شماره">
+                    <i class="ri-delete-bin-line align-bottom me-1"></i> حذف
+                </button>
+            </div>
+        </div>
+    </div>
+</template>

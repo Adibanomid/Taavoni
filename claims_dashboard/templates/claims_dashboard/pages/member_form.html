@@ -22,12 +22,12 @@
                 <div class="card">
                     <div class="card-header border-bottom-0 pb-0">
                         <div class="mb-3">
-                            <h4 class="card-title mb-1">ساخت عضو جدید</h4>
+                            <h4 class="card-title mb-1">ساخت شخص جدید</h4>
                             <p class="text-muted mb-0">فیلدهای دارای علامت <span class="text-danger">*</span> الزامی هستند.</p>
                         </div>
                         <div class="step-arrow-nav authoring-step-nav">
                             <ul class="nav nav-pills custom-nav nav-justified" role="tablist">
-                                <li class="nav-item"><button class="nav-link{% if not bundle.phone_formset.errors %} active{% endif %}" id="member-info-tab" data-bs-toggle="pill" data-bs-target="#member-info" type="button"><i class="ri-user-3-line me-1"></i> اطلاعات عضو</button></li>
+                                <li class="nav-item"><button class="nav-link{% if not bundle.phone_formset.errors %} active{% endif %}" id="member-info-tab" data-bs-toggle="pill" data-bs-target="#member-info" type="button"><i class="ri-user-3-line me-1"></i> اطلاعات شخص</button></li>
                                 <li class="nav-item"><button class="nav-link{% if bundle.phone_formset.errors %} active{% endif %}" id="member-contact-tab" data-bs-toggle="pill" data-bs-target="#member-contact" type="button"><i class="ri-phone-line me-1"></i> تماس و پیوست‌ها</button></li>
                             </ul>
                         </div>
@@ -41,18 +41,11 @@
                                     <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.member_form.first_name %}</div>
                                     <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.member_form.last_name %}</div>
                                     <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.member_form.father_name %}</div>
-                                    <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.member_form.birth_date %}</div>
-                                    <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.member_form.national_id %}</div>
                                     <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.member_form.birth_certificate_number %}</div>
-                                    <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.member_form.share_amount %}</div>
-                                    <div class="col-12 authoring-member-flags">
-                                        <div class="row g-3">
-                                            <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.member_form.is_primary_member %}</div>
-                                            <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.member_form.is_ministry_list_member %}</div>
-                                        </div>
-                                    </div>
+                                    <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.member_form.national_id %}</div>
+                                    <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.member_form.birth_date %}</div>
+                                    <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.member_form.photo %}</div>
                                     <div class="col-lg-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.member_form.address %}</div>
-                                    <div class="col-lg-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.member_form.notes %}</div>
                                 </div>
                                 <div class="authoring-tab-actions">
                                     <a href="{% url 'claims_dashboard:members_page' %}" class="btn btn-light">انصراف</a>
@@ -64,8 +57,8 @@
                                 <div class="authoring-section-divider"></div>
                                 <div class="row"><div class="col-lg-7">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.member_form.attachments %}</div></div>
                                 <div class="authoring-submit-panel">
-                                    <div><h5 class="fs-15 mb-1">ثبت عضو</h5><p class="text-muted mb-0">اطلاعات هویتی، تماس و پیوست‌ها با هم ذخیره می‌شوند.</p></div>
-                                    <button type="submit" class="btn btn-success btn-label left"><i class="ri-save-3-line label-icon align-middle fs-16"></i> ثبت عضو</button>
+                                    <div><h5 class="fs-15 mb-1">ثبت شخص</h5><p class="text-muted mb-0">اطلاعات هویتی، تماس و پیوست‌ها با هم ذخیره می‌شوند.</p></div>
+                                    <button type="submit" class="btn btn-success btn-label left"><i class="ri-save-3-line label-icon align-middle fs-16"></i> ثبت شخص</button>
                                 </div>
                                 <div class="authoring-tab-actions border-0 mt-2 pt-2"><button type="button" class="btn btn-light btn-label right" data-previous-tab="member-info-tab"><i class="ri-arrow-right-line label-icon align-middle fs-16"></i> بازگشت</button></div>
                             </div>

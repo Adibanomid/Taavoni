@@ -1,10 +1,17 @@
 from django.urls import path
 
-from . import views
+from . import views, backup_views
 
 app_name = "claims_dashboard"
 
 urlpatterns = [
+    path("backups/", backup_views.backups_page, name="backups_page"),
+    path("backups/<str:name>/download/", backup_views.backup_download, name="backup_download"),
+    path("regions/", views.regions_page, name="regions_page"),
+    path("regions/new/", views.region_create_page, name="region_create_page"),
+    path("regions/<int:pk>/edit/", views.region_edit_page, name="region_edit_page"),
+    path("regions/<int:pk>/delete/", views.region_delete_page, name="region_delete_page"),
+    path("claims/pending/<str:batch_id>/<str:file_id>/", views.pending_upload, name="pending_upload"),
     path("", views.dashboard_page, name="home"),
     path("dashboard/", views.dashboard_page, name="dashboard_page"),
     path("claims/", views.claims_page, name="claims_page"),
@@ -72,6 +79,11 @@ urlpatterns = [
         "api/claims/<int:claim_pk>/documents/<slug:document_type>/",
         views.claim_document_detail,
         name="claim_document_detail",
+    ),
+    path(
+        "api/claims/<int:claim_pk>/documents/<slug:document_type>/<int:document_pk>/",
+        views.claim_document_item_detail,
+        name="claim_document_item_detail",
     ),
     path("api/payments/<int:pk>/", views.payment_detail, name="payment_detail"),
     path("api/members/", views.members_collection, name="members_collection"),

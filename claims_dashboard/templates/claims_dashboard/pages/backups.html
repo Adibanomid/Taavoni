@@ -1,0 +1,14 @@
+{% extends "claims_dashboard/velzon/base.html" %}
+{% block title %}نسخه‌های پشتیبان{% endblock %}
+{% block content %}<div class="main-content"><div class="page-content"><div class="container-fluid">
+<h4>نسخه‌های پشتیبان</h4><p class="text-muted">شامل پایگاه داده و تمام فایل‌های بارگذاری‌شده. بازیابی، اطلاعات فعلی را جایگزین می‌کند و ممکن است نیاز به ورود دوباره داشته باشید. قبل از بازیابی یک نسخه ایمنی ساخته می‌شود.</p>
+<form method="post" class="mb-3" data-backup-form>{% csrf_token %}<input type="hidden" name="action" value="create"><button class="btn btn-primary">ایجاد نسخه پشتیبان</button></form>
+<div id="backup-progress" class="alert alert-info" hidden><span class="spinner-border spinner-border-sm"></span> در حال انجام عملیات؛ لطفاً این صفحه را نبندید…</div>
+<div class="card"><div class="table-responsive"><table class="table"><thead><tr><th>فایل</th><th>ایجادکننده</th><th>تاریخ (UTC)</th><th>حجم (MB)</th><th>عملیات</th></tr></thead><tbody>
+{% for backup in backups %}<tr><td>{{ backup.name }}</td><td>{{ backup.actor }}</td><td>{{ backup.created_at }}</td><td>{{ backup.size_mb }}</td><td>
+<a class="btn btn-sm btn-light" href="{% url 'claims_dashboard:backup_download' backup.name %}">دریافت</a>
+<form method="post" class="d-inline" data-backup-form onsubmit="return confirm('اطلاعات فعلی با این نسخه جایگزین شود؟');">{% csrf_token %}<input type="hidden" name="name" value="{{ backup.name }}"><button name="action" value="restore" class="btn btn-sm btn-warning">بازیابی</button></form>
+<form method="post" class="d-inline" data-backup-form onsubmit="return confirm('نسخه پشتیبان حذف شود؟');">{% csrf_token %}<input type="hidden" name="name" value="{{ backup.name }}"><button name="action" value="delete" class="btn btn-sm btn-danger">حذف</button></form>
+</td></tr>{% empty %}<tr><td colspan="5">نسخه پشتیبانی وجود ندارد.</td></tr>{% endfor %}</tbody></table></div></div>
+</div></div></div>{% endblock %}
+{% block extra_js %}<script>document.querySelectorAll('[data-backup-form]').forEach(function(form){form.addEventListener('submit',function(event){if(!event.defaultPrevented) document.getElementById('backup-progress').hidden=false;});});</script>{% endblock %}

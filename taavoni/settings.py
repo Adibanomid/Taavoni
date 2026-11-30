@@ -106,6 +106,7 @@ USE_TZ = True
 
 
 JAZZMIN_SETTINGS = {
+    "custom_css": "claims_dashboard/css/fonts.css",
     "site_title": "سامانه مدیریت تعاونی",
     "site_header": "سامانه مدیریت تعاونی",
     "site_brand": "سامانه مدیریت تعاونی",

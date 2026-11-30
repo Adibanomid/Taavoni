@@ -1,0 +1,5 @@
+<section class="border-top pt-3 mt-3" data-saved-attachments="{{ section }}">
+    <h6 class="mb-2">پیوست‌های ذخیره‌شده</h6>
+    {% include "claims_dashboard/partials/attachment_list.html" with attachments=attachments deletion_field=bundle.attachment_deletion_form.delete_attachments only %}
+    {% if attachments %}<p class="text-muted small mt-2 mb-0">فایل‌های انتخاب‌شده پس از ذخیره تغییرات حذف می‌شوند.</p>{% endif %}
+</section>

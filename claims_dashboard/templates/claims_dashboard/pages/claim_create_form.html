@@ -1,0 +1,218 @@
+{% extends "claims_dashboard/velzon/base.html" %}
+{% load static claims_format %}
+
+{% block title %}{{ page_title }}{% endblock title %}
+
+{% block extra_css %}
+<link href="{% static 'velzon/libs/choices.js/public/assets/styles/choices.min.css' %}" rel="stylesheet" type="text/css">
+<link href="{% static 'claims_dashboard/css/claim-authoring.css' %}" rel="stylesheet" type="text/css">
+{% endblock extra_css %}
+
+{% block content %}
+<div class="main-content">
+    <div class="page-content">
+        <div class="container-fluid">
+            {% include "claims_dashboard/velzon/partials/page-title.html" with title=page_title %}
+
+            {% if request.method == "POST" %}
+            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                <i class="ri-error-warning-line me-1 align-middle"></i>
+                اطلاعات ذخیره نشد. موارد مشخص‌شده را در مراحل فرم بررسی کنید.
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="بستن"></button>
+            </div>
+            {% endif %}
+
+            <form method="post" enctype="multipart/form-data" id="claim-authoring-form" class="authoring-form" novalidate>
+                {% csrf_token %}
+                {% for error in bundle.attachment_deletion_form.delete_attachments.errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+                <input type="hidden" name="upload_batch" value="{{ upload_batch }}">
+                {{ pending_uploads|json_script:"pending-authoring-uploads" }}
+                <input type="hidden" name="draft_pk" value="{{ claim.pk|default:'' }}">
+                {% if not is_edit %}<input type="hidden" name="claim-status" value="incomplete">{% endif %}
+
+                <div class="authoring-save-bar d-flex flex-wrap align-items-center gap-2 mb-3">
+                    {% if is_edit %}
+                    <a href="{% url 'claims_dashboard:claim_page' claim.pk %}" class="btn btn-soft-danger">انصراف</a>
+                    <div class="d-flex flex-wrap gap-2 ms-auto">
+                        <button type="submit" name="action" value="partial" class="btn btn-warning btn-label left"><i class="ri-save-2-line label-icon align-middle fs-16"></i>ذخیره بخش فعلی</button>
+                        <button type="submit" name="action" value="complete" class="btn btn-success btn-label left">
+                            <i class="ri-save-2-line label-icon align-middle fs-16"></i> ذخیره تغییرات
+                        </button>
+                    </div>
+                    {% else %}
+                    <a href="{% url 'claims_dashboard:claims_page' %}" class="btn btn-soft-danger">انصراف</a>
+                    <div class="d-flex flex-wrap gap-2 ms-auto">
+                        <button type="submit" name="action" value="partial" class="btn btn-warning btn-label left">
+                            <i class="ri-save-2-line label-icon align-middle fs-16"></i> ذخیره این بخش
+                        </button>
+                        <button type="submit" name="action" value="complete" class="btn btn-success btn-label left">
+                            <i class="ri-checkbox-circle-line label-icon align-middle fs-16"></i> ثبت نهایی عضویت
+                        </button>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="authoring-stage-timeline mb-2">
+                    <ul class="nav timeline-nodes" role="tablist">
+                        <li class="nav-item timeline-node-item" role="presentation">
+                            <button class="timeline-node active" id="stage-people-tab" role="tab" data-bs-toggle="pill" data-bs-target="#stage-people" type="button">
+                                <span class="timeline-circle"><i class="ri-group-line"></i></span>
+                                <span class="timeline-label">اطلاعات اشخاص</span>
+                            </button>
+                        </li>
+                        <li class="nav-item timeline-node-item" role="presentation">
+                            <button class="timeline-node" id="stage-case-tab" role="tab" data-bs-toggle="pill" data-bs-target="#stage-case" type="button">
+                                <span class="timeline-circle"><i class="ri-file-list-3-line"></i></span>
+                                <span class="timeline-label">اطلاعات پرونده</span>
+                            </button>
+                        </li>
+                        <li class="nav-item timeline-node-item" role="presentation">
+                            <button class="timeline-node" id="stage-poa-tab" role="tab" data-bs-toggle="pill" data-bs-target="#stage-poa" type="button">
+                                <span class="timeline-circle"><i class="ri-quill-pen-line"></i></span>
+                                <span class="timeline-label">وکالتنامه‌ها</span>
+                            </button>
+                        </li>
+                        <li class="nav-item timeline-node-item" role="presentation">
+                            <button class="timeline-node" id="stage-deeds-tab" role="tab" data-bs-toggle="pill" data-bs-target="#stage-deeds" type="button">
+                                <span class="timeline-circle"><i class="ri-shield-check-line"></i></span>
+                                <span class="timeline-label">اسناد ثبتی و بنچاق</span>
+                            </button>
+                        </li>
+                        <li class="nav-item timeline-node-item" role="presentation">
+                            <button class="timeline-node" id="stage-payments-tab" role="tab" data-bs-toggle="pill" data-bs-target="#stage-payments" type="button">
+                                <span class="timeline-circle"><i class="ri-bank-card-line"></i></span>
+                                <span class="timeline-label">اسناد واریزی</span>
+                            </button>
+                        </li>
+                    </ul>
+                </div>
+
+                <div class="authoring-stage-box">
+                    <div class="tab-content">
+
+                        <div class="tab-pane fade show active" id="stage-people" role="tabpanel" aria-labelledby="stage-people-tab">
+                            <div class="row g-3 mb-1">
+                                <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.claim_form.file_number %}</div>
+                                <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.claim_form.region %}</div>
+                            </div>
+                            <div class="authoring-section-divider"></div>
+
+                            {% include "claims_dashboard/partials/forms/partner_list.html" %}
+                            {% include "claims_dashboard/partials/forms/saved_attachments.html" with attachments=attachment_sections.people section="people" %}
+
+                            <div class="authoring-tab-actions border-0 pt-0">
+                                <button type="button" class="btn btn-primary btn-label left ms-auto" data-next-tab="stage-case-tab">
+                                    <i class="ri-arrow-left-line label-icon align-middle fs-16"></i> ادامه به اطلاعات پرونده
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="tab-pane fade" id="stage-case" role="tabpanel" aria-labelledby="stage-case-tab">
+                            {% for error in bundle.claim_form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+                            <div class="row g-3">
+                                {% if is_edit %}<div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.claim_form.status %}</div>{% endif %}
+                                <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.claim_form.land_allocation_reference %}</div>
+                                <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.claim_form.primary_evidence_type %}</div>
+                                <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.claim_form.allocated_area_sqm %}</div>
+                                <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.claim_form.expected_total_price %}</div>
+                                <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.claim_form.is_primary_member %}</div>
+                                <div class="col-xl-3 col-md-6">{% include "claims_dashboard/partials/forms/field.html" with field=bundle.claim_form.is_ministry_list_member %}</div>
+                            </div>
+
+                            <div class="authoring-section-divider"></div>
+
+                            <div class="row g-4 align-items-start">
+                                <!-- Right column: Union card and other documents -->
+                                <div class="col-md-6">
+                                    <h5 class="fs-15 mb-3">
+                                        <i class="ri-bank-card-2-line align-bottom me-1"></i>
+                                        کارت تعاونی
+                                    </h5>
+
+                                    <div class="row g-3">
+                                        <div class="col-12">
+                                            {% include "claims_dashboard/partials/forms/field.html" with field=bundle.claim_form.union_card_image %}
+                                            {% if claim.union_card_image %}<a href="{{ claim.union_card_image.url }}" target="_blank" rel="noopener"><img src="{{ claim.union_card_image.url }}" alt="کارت تعاونی" loading="lazy" class="img-thumbnail mb-2" style="max-height:140px;"></a>{% endif %}
+                                        </div>
+                                    </div>
+
+                                    <div class="authoring-section-divider" style="margin: .8rem 0;"></div>
+
+                                    <h5 class="fs-15 mb-3">
+                                        <i class="ri-folder-upload-line align-bottom me-1"></i>
+                                        سایر مستندات این پرونده
+                                    </h5>
+
+                                    <div class="row g-3">
+                                        <div class="col-12">
+                                            {% include "claims_dashboard/partials/forms/field.html" with field=bundle.claim_form.attachments %}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Left column: Notes -->
+                                <div class="col-md-6">
+                                    {% include "claims_dashboard/partials/forms/field.html" with field=bundle.claim_form.notes %}
+                                </div>
+                            </div>
+
+                            {% include "claims_dashboard/partials/forms/saved_attachments.html" with attachments=attachment_sections.general section="general" %}
+
+                            <div class="authoring-tab-actions">
+                                <button type="button" class="btn btn-light btn-label right" data-previous-tab="stage-people-tab"><i class="ri-arrow-right-line label-icon align-middle fs-16"></i> بازگشت</button>
+                                <button type="button" class="btn btn-primary btn-label left ms-auto" data-next-tab="stage-poa-tab"><i class="ri-arrow-left-line label-icon align-middle fs-16"></i> ادامه به وکالتنامه‌ها</button>
+                            </div>
+                        </div>
+
+                        <div class="tab-pane fade" id="stage-poa" role="tabpanel" aria-labelledby="stage-poa-tab">
+                            <div class="alert alert-info-subtle border border-info-subtle text-info-emphasis d-flex gap-2 mb-4" role="alert">
+                                <i class="ri-links-line fs-16 flex-shrink-0 mt-1"></i>
+                                <div>
+                                    <strong>زنجیرهٔ وکالت‌نامه‌ها</strong>
+                                    <div class="small mt-1">موکل اولین وکالتنامه همیشه «شرکت تعاونی مسکن کارگران برق منطقه‌ای تهران» است و قابل ویرایش نیست. وکیل آخرین وکالتنامهٔ موجود، به‌صورت خودکار نام کامل همهٔ اشخاص این عضویت است. موکل هر وکالتنامهٔ دیگر را خودتان وارد کنید؛ وکیل وکالتنامهٔ قبلی آن، به‌صورت خودکار از همین مقدار پر می‌شود.</div>
+                                </div>
+                            </div>
+                            {% include "claims_dashboard/partials/forms/poa_formset_chain.html" %}
+                            {% include "claims_dashboard/partials/forms/saved_attachments.html" with attachments=attachment_sections.poa section="poa" %}
+                            <div class="authoring-tab-actions">
+                                <button type="button" class="btn btn-light btn-label right" data-previous-tab="stage-case-tab"><i class="ri-arrow-right-line label-icon align-middle fs-16"></i> بازگشت</button>
+                                <button type="button" class="btn btn-primary btn-label left ms-auto" data-next-tab="stage-deeds-tab"><i class="ri-arrow-left-line label-icon align-middle fs-16"></i> ادامه به اسناد ثبتی و بنچاق</button>
+                            </div>
+                        </div>
+
+                        <div class="tab-pane fade" id="stage-deeds" role="tabpanel" aria-labelledby="stage-deeds-tab">
+                            {% include "claims_dashboard/partials/forms/deed_formset.html" %}
+                            {% include "claims_dashboard/partials/forms/saved_attachments.html" with attachments=attachment_sections.deeds section="deeds" %}
+                            <div class="authoring-tab-actions">
+                                <button type="button" class="btn btn-light btn-label right" data-previous-tab="stage-poa-tab"><i class="ri-arrow-right-line label-icon align-middle fs-16"></i> بازگشت</button>
+                                <button type="button" class="btn btn-primary btn-label left ms-auto" data-next-tab="stage-payments-tab"><i class="ri-arrow-left-line label-icon align-middle fs-16"></i> ادامه به اسناد واریزی</button>
+                            </div>
+                        </div>
+
+                        <div class="tab-pane fade" id="stage-payments" role="tabpanel" aria-labelledby="stage-payments-tab">
+                            {% include "claims_dashboard/partials/forms/payment_formset.html" %}
+                            {% include "claims_dashboard/partials/forms/saved_attachments.html" with attachments=attachment_sections.payments section="payments" %}
+
+
+
+                            <div class="authoring-tab-actions border-0 mt-2 pt-2">
+                                <button type="button" class="btn btn-light btn-label right" data-previous-tab="stage-deeds-tab"><i class="ri-arrow-right-line label-icon align-middle fs-16"></i> بازگشت</button>
+                                <div class="ms-auto text-muted small d-flex align-items-center gap-1">
+                                    <i class="ri-arrow-up-line"></i> برای ذخیره، از دکمه‌های بالای صفحه استفاده کنید.
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% include "claims_dashboard/velzon/partials/footer.html" %}
+</div>
+{% endblock content %}
+
+{% block extra_js %}
+<script src="{% static 'velzon/libs/choices.js/public/assets/scripts/choices.min.js' %}"></script>
+<script src="{% static 'claims_dashboard/js/claim-authoring.js' %}"></script>
+{% endblock extra_js %}

@@ -6,6 +6,7 @@
 
 {% block extra_css %}
 <link href="{% static 'velzon/libs/jsvectormap/dist/jsvectormap.min.css' %}" rel="stylesheet" type="text/css">
+<link href="{% static 'claims_dashboard/css/claim-filters.css' %}" rel="stylesheet" type="text/css">
 <style>
     #dashboard-filter-toggle .filter-toggle-collapsed {
         display: none;
@@ -25,7 +26,7 @@
 <div class="main-content">
     <div class="page-content">
         <div class="container-fluid">
-            {% include "claims_dashboard/velzon/partials/page-title.html" with title="داشبورد بررسی ادعاها" %}
+            {% include "claims_dashboard/velzon/partials/page-title.html" with title="داشبورد بررسی پروندهای عضویت" %}
 
             <section id="dashboard-summary" aria-label="خلاصه وضعیت">
                 {% include "claims_dashboard/partials/dashboard/summary.html" %}
@@ -34,7 +35,7 @@
             <div class="card">
                 <div class="card-header border-0 d-flex align-items-center">
                     <h4 class="card-title mb-0 flex-grow-1">فیلتر سراسری داشبورد</h4>
-                    {% if dashboard.active_filter_count %}<span class="badge bg-primary-subtle text-primary me-2">{{ dashboard.active_filter_count|persian_value }} فیلتر فعال</span>{% endif %}
+                    {% if active_filters %}<span class="badge bg-primary-subtle text-primary me-2">{{ active_filters|length|persian_value }} فیلتر فعال</span>{% endif %}
                     <button
                         id="dashboard-filter-toggle"
                         class="btn btn-sm btn-soft-primary"
@@ -52,80 +53,7 @@
                 </div>
                 <div id="dashboard-global-filters" class="collapse show">
                     <div class="card-body border border-dashed border-end-0 border-start-0">
-                        <form method="get" class="row g-3 align-items-end">
-                        <div class="col-xl-3 col-lg-6">
-                            <label for="dashboard-search" class="form-label">جستجو</label>
-                            <div class="search-box">
-                                <input id="dashboard-search" type="text" name="q" value="{{ request.GET.q }}" class="form-control search" placeholder="پرونده، عضو، مدرک یا پرداخت">
-                                <i class="ri-search-line search-icon"></i>
-                            </div>
-                        </div>
-                        <div class="col-xl-2 col-lg-3 col-md-6">
-                            <label for="dashboard-status" class="form-label">وضعیت ادعا</label>
-                            <select id="dashboard-status" name="status" class="form-select">
-                                <option value="">همه وضعیت‌ها</option>
-                                {% for option in dashboard.filter_options.statuses %}<option value="{{ option.value }}"{% if request.GET.status == option.value %} selected{% endif %}>{{ option.label }}</option>{% endfor %}
-                            </select>
-                        </div>
-                        <div class="col-xl-2 col-lg-3 col-md-6">
-                            <label for="dashboard-allocation" class="form-label">شناسه تخصیص</label>
-                            <select id="dashboard-allocation" name="allocation_reference" class="form-select">
-                                <option value="">همه شناسه‌ها</option>
-                                {% for option in dashboard.filter_options.allocation_references %}<option value="{{ option.id }}"{% if request.GET.allocation_reference == option.id|stringformat:"s" %} selected{% endif %}>{{ option.code|persian_digits }}</option>{% endfor %}
-                            </select>
-                        </div>
-                        <div class="col-xl-2 col-lg-3 col-md-6">
-                            <label for="dashboard-evidence" class="form-label">منشاء اصلی ادعا</label>
-                            <select id="dashboard-evidence" name="primary_evidence_type" class="form-select">
-                                <option value="">همه منشاءها</option>
-                                {% for option in dashboard.filter_options.evidence_types %}<option value="{{ option.value }}"{% if request.GET.primary_evidence_type == option.value %} selected{% endif %}>{{ option.label }}</option>{% endfor %}
-                            </select>
-                        </div>
-                        <div class="col-xl-1 col-lg-3 col-md-6">
-                            <label for="dashboard-primary" class="form-label">عضو اصلی</label>
-                            <select id="dashboard-primary" name="is_primary_member" class="form-select"><option value="">همه</option><option value="true"{% if request.GET.is_primary_member == "true" %} selected{% endif %}>بله</option><option value="false"{% if request.GET.is_primary_member == "false" %} selected{% endif %}>خیر</option></select>
-                        </div>
-                        <div class="col-xl-1 col-lg-3 col-md-6">
-                            <label for="dashboard-ministry" class="form-label">فهرست وزارت</label>
-                            <select id="dashboard-ministry" name="is_ministry_list_member" class="form-select"><option value="">همه</option><option value="true"{% if request.GET.is_ministry_list_member == "true" %} selected{% endif %}>بله</option><option value="false"{% if request.GET.is_ministry_list_member == "false" %} selected{% endif %}>خیر</option></select>
-                        </div>
-                        <div class="col-xl-1 col-lg-3 col-md-6">
-                            <label for="dashboard-free" class="form-label">خریدار آزاد</label>
-                            <select id="dashboard-free" name="is_free_buyer" class="form-select"><option value="">همه</option><option value="true"{% if request.GET.is_free_buyer == "true" %} selected{% endif %}>بله</option><option value="false"{% if request.GET.is_free_buyer == "false" %} selected{% endif %}>خیر</option></select>
-                        </div>
-                        <div class="col-xl-2 col-lg-3 col-md-6">
-                            <label for="dashboard-card" class="form-label">کارت تعاونی</label>
-                            <select id="dashboard-card" name="has_card" class="form-select"><option value="">همه</option><option value="true"{% if request.GET.has_card == "true" %} selected{% endif %}>دارد</option><option value="false"{% if request.GET.has_card == "false" %} selected{% endif %}>ندارد</option></select>
-                        </div>
-                        <div class="col-xl-2 col-lg-3 col-md-6">
-                            <label for="dashboard-poa" class="form-label">وکالتنامه</label>
-                            <select id="dashboard-poa" name="has_poa" class="form-select"><option value="">همه</option><option value="true"{% if request.GET.has_poa == "true" %} selected{% endif %}>دارد</option><option value="false"{% if request.GET.has_poa == "false" %} selected{% endif %}>ندارد</option></select>
-                        </div>
-                        <div class="col-xl-2 col-lg-3 col-md-6">
-                            <label for="dashboard-notarial" class="form-label">بنچاق</label>
-                            <select id="dashboard-notarial" name="has_notarial_deed" class="form-select"><option value="">همه</option><option value="true"{% if request.GET.has_notarial_deed == "true" %} selected{% endif %}>دارد</option><option value="false"{% if request.GET.has_notarial_deed == "false" %} selected{% endif %}>ندارد</option></select>
-                        </div>
-                        <div class="col-xl-2 col-lg-3 col-md-6">
-                            <label for="dashboard-registered" class="form-label">سند مالکیت ثبتی</label>
-                            <select id="dashboard-registered" name="has_registered_deed" class="form-select"><option value="">همه</option><option value="true"{% if request.GET.has_registered_deed == "true" %} selected{% endif %}>دارد</option><option value="false"{% if request.GET.has_registered_deed == "false" %} selected{% endif %}>ندارد</option></select>
-                        </div>
-                        <div class="col-xl-2 col-lg-3 col-md-6">
-                            <label for="dashboard-payment" class="form-label">پرداخت</label>
-                            <select id="dashboard-payment" name="has_payment" class="form-select"><option value="">همه</option><option value="true"{% if request.GET.has_payment == "true" %} selected{% endif %}>دارد</option><option value="false"{% if request.GET.has_payment == "false" %} selected{% endif %}>ندارد</option></select>
-                        </div>
-                        <div class="col-xl-2 col-lg-3 col-md-6">
-                            <label for="dashboard-attachment" class="form-label">پیوست پرونده</label>
-                            <select id="dashboard-attachment" name="has_attachment" class="form-select"><option value="">همه</option><option value="true"{% if request.GET.has_attachment == "true" %} selected{% endif %}>دارد</option><option value="false"{% if request.GET.has_attachment == "false" %} selected{% endif %}>ندارد</option></select>
-                        </div>
-                        <div class="col-xl-2 col-lg-3 col-md-6">
-                            <label for="dashboard-balance" class="form-label">مانده بدهی</label>
-                            <select id="dashboard-balance" name="has_payment_balance" class="form-select"><option value="">همه</option><option value="true"{% if request.GET.has_payment_balance == "true" %} selected{% endif %}>دارد</option><option value="false"{% if request.GET.has_payment_balance == "false" %} selected{% endif %}>ندارد</option></select>
-                        </div>
-                        <div class="col-xl-2 col-lg-3 col-md-6 d-flex gap-2">
-                            <button type="submit" class="btn btn-primary flex-grow-1"><i class="ri-filter-3-line align-bottom me-1"></i> اعمال</button>
-                            <a href="{% url 'claims_dashboard:dashboard_page' %}" class="btn btn-light" title="پاک کردن فیلترها"><i class="ri-refresh-line"></i></a>
-                        </div>
-                        </form>
+                        {% include "claims_dashboard/partials/claim_filters.html" with form_id="dashboard-filter-form" storage_key="dashboard_query" show_actions=False show_sort=False %}
                     </div>
                 </div>
             </div>
@@ -141,6 +69,7 @@
 {% endblock content %}
 
 {% block extra_js %}
+<script src="{% static 'claims_dashboard/js/claim-filters.js' %}"></script>
 <script src="{% static 'velzon/libs/apexcharts/dist/apexcharts.min.js' %}"></script>
 <script src="{% static 'velzon/libs/jsvectormap/dist/jsvectormap.min.js' %}"></script>
 <script src="{% static 'velzon/libs/jsvectormap/dist/maps/world-merc.js' %}"></script>

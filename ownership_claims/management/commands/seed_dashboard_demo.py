@@ -4,25 +4,25 @@ import random
 from datetime import date
 from decimal import Decimal
 
-from django.contrib.contenttypes.models import ContentType
 from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from ownership_claims.models import (
     Account,
-    Attachment,
-    EvidenceStatus,
+    attachments_manager,
+    ClaimMembership,
     LandAllocationReference,
     Member,
+    MemberIdentityImage,
     MemberPhone,
     NotarialTransferDeed,
     OwnershipClaim,
+    Region,
     OwnershipClaimStatus,
     Payment,
     PowerOfAttorney,
     RegisteredOwnershipDeed,
-    UnionCard,
 )
 
 
@@ -89,26 +89,24 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def clear_demo_data(self):
-        claims = list(OwnershipClaim.objects.filter(file_number__startswith=f"{DEMO_PREFIX}C-"))
+        claims = list(OwnershipClaim.objects.filter(region__name="DEMO"))
         members = list(Member.objects.filter(membership_number__startswith=f"{DEMO_PREFIX}M-"))
         accounts = list(Account.objects.filter(account_number__startswith=DEMO_ACCOUNT_PREFIX))
 
         related_objects = [*claims, *members, *accounts]
         for model in (
-            UnionCard,
             PowerOfAttorney,
             NotarialTransferDeed,
-            RegisteredOwnershipDeed,
             Payment,
         ):
             related_objects.extend(model.objects.filter(claim__in=claims))
+        related_objects.extend(RegisteredOwnershipDeed.objects.filter(notarial_transfer_deed__claim__in=claims))
 
         attachments = []
         for instance in related_objects:
-            content_type = ContentType.objects.get_for_model(instance)
-            attachments.extend(
-                Attachment.objects.filter(content_type=content_type, object_id=instance.pk)
-            )
+            manager = attachments_manager(instance)
+            if manager is not None:
+                attachments.extend(manager.all())
 
         attachment_count = len(attachments)
         for attachment in attachments:
@@ -118,12 +116,21 @@ class Command(BaseCommand):
         payment_count = Payment.objects.filter(claim__in=claims).count()
         document_count = sum(
             model.objects.filter(claim__in=claims).count()
-            for model in (UnionCard, PowerOfAttorney, NotarialTransferDeed, RegisteredOwnershipDeed)
+            for model in (PowerOfAttorney, NotarialTransferDeed)
         )
+        document_count += RegisteredOwnershipDeed.objects.filter(notarial_transfer_deed__claim__in=claims).count()
+        document_count += sum(1 for claim in claims if claim.union_card_image)
+        for claim in claims:
+            if claim.union_card_image:
+                claim.union_card_image.delete(save=False)
+        for image in MemberIdentityImage.objects.filter(member__in=members):
+            image.file.delete(save=False)
         claim_count = len(claims)
         member_count = len(members)
         account_count = len(accounts)
 
+        # ClaimMembership rows cascade-delete with the claim; delete claims
+        # before members since Member uses PROTECT on that relation.
         OwnershipClaim.objects.filter(pk__in=[claim.pk for claim in claims]).delete()
         Member.objects.filter(pk__in=[member.pk for member in members]).delete()
         Account.objects.filter(pk__in=[account.pk for account in accounts]).delete()
@@ -152,29 +159,39 @@ class Command(BaseCommand):
             member = members[(index - 1) % member_count]
             claim = self.create_claim(index, member, references, rng)
             claims.append(claim)
+            ClaimMembership.objects.create(claim=claim, member=member, share=Decimal("1"))
 
-            claim_documents = self.create_documents(index, claim, rng)
+            claim_documents = self.create_documents(index, claim, member, rng)
             documents.extend(claim_documents)
             claim_payments = self.create_payments(index, claim, accounts, rng)
             payments.extend(claim_payments)
 
             if index % 3 != 0:
-                attachments.append(self.add_attachment(claim, Attachment.AttachmentType.DOCUMENT_SCAN, index))
+                attachments.append(self.add_attachment(claim, index))
             if index <= member_count and index % 2 == 0:
-                attachments.append(self.add_attachment(member, Attachment.AttachmentType.IDENTITY, index))
+                self.add_identity_image(member, index)
             for offset, document in enumerate(claim_documents, start=1):
                 if (index + offset) % 4 != 0:
                     attachments.append(
-                        self.add_attachment(document, Attachment.AttachmentType.DOCUMENT_SCAN, index * 10 + offset)
+                        self.add_attachment(document, index * 10 + offset)
                     )
             for offset, payment in enumerate(claim_payments, start=1):
                 if (index + offset) % 5 != 0:
                     attachments.append(
-                        self.add_attachment(payment, Attachment.AttachmentType.PAYMENT_RECEIPT, index * 10 + offset)
+                        self.add_attachment(payment, index * 10 + offset)
                     )
 
+        # A few claims demonstrate the multi-member case: a second person is
+        # linked to the claim with a split share, instead of the old
+        # claim-to-claim "partners" relation (removed with phase 2.5).
         for index in range(0, len(claims) - 1, 29):
-            claims[index].partners.add(claims[index + 1])
+            primary_claim = claims[index]
+            co_member = members[(index + 5) % member_count]
+            primary_membership = primary_claim.claim_memberships.first()
+            if primary_membership and primary_membership.member_id != co_member.pk:
+                primary_membership.share = Decimal("0.5")
+                primary_membership.save(update_fields=["share"])
+                ClaimMembership.objects.create(claim=primary_claim, member=co_member, share=Decimal("0.5"))
 
         return {
             "members": len(members),
@@ -229,10 +246,6 @@ class Command(BaseCommand):
             national_id=national_id,
             birth_certificate_number="" if index % 9 == 0 else f"ش-{30000 + index}",
             address="" if index % 11 == 0 else f"تهران، منطقه {1 + index % 20}، نشانی آزمایشی {index}",
-            share_amount=Decimal(str([1, 1.5, 2, 2.5, 3][index % 5])),
-            is_primary_member=index % 5 != 0,
-            is_ministry_list_member=index % 4 == 0,
-            notes="داده ساختگی داشبورد" if index % 7 == 0 else "",
         )
         if index % 10 != 0:
             phone_number = f"0912{index % 37:03d}{index % 19:04d}" if index % 23 else "09120000000"
@@ -243,18 +256,15 @@ class Command(BaseCommand):
 
     def create_claim(self, index, member, references, rng):
         statuses = [
-            OwnershipClaimStatus.UNKNOWN,
-            OwnershipClaimStatus.CLAIMED,
-            OwnershipClaimStatus.CLAIMED,
-            OwnershipClaimStatus.ACCEPTED,
-            OwnershipClaimStatus.ACCEPTED,
-            OwnershipClaimStatus.REJECTED,
-            OwnershipClaimStatus.DISPUTED,
-            OwnershipClaimStatus.NEEDS_REVIEW,
-            OwnershipClaimStatus.NEEDS_REVIEW,
-            OwnershipClaimStatus.SUSPICIOUS,
+            OwnershipClaimStatus.INCOMPLETE,
+            OwnershipClaimStatus.UNCONFIRMED,
+            OwnershipClaimStatus.UNCONFIRMED,
+            OwnershipClaimStatus.UNCONFIRMED,
+            OwnershipClaimStatus.CONFIRMED,
+            OwnershipClaimStatus.CONFIRMED,
+            OwnershipClaimStatus.CONFIRMED,
+            OwnershipClaimStatus.CONFIRMED,
             OwnershipClaimStatus.SUSPECTED_FORGERY,
-            OwnershipClaimStatus.CONFIRMED_FORGERY,
         ]
         evidence_types = [
             OwnershipClaim.PrimaryEvidenceType.POWER_OF_ATTORNEY,
@@ -267,47 +277,39 @@ class Command(BaseCommand):
         ]
         areas = [225, 300, 450, 450, 450, 600, 900, 1350, 1800, None]
         expected_prices = [1140000, 1140000, 1500000, 2280000, 3000000, None]
-        return OwnershipClaim.objects.create(
-            file_number=f"{DEMO_PREFIX}C-{index:04d}",
-            member=member,
+        claim = OwnershipClaim.objects.create(
+            file_number=index,
+            region=Region.objects.get_or_create(name="DEMO")[0],
             land_allocation_reference=None if index % 31 == 0 else references[(index * 7) % len(references)],
             primary_evidence_type=evidence_types[(index * 5) % len(evidence_types)],
             allocated_area_sqm=areas[(index * 3) % len(areas)],
-            entitlement_units=None if index % 14 == 0 else Decimal(str([0.5, 1, 1.5, 2, 3][index % 5])),
-            is_free_buyer=index % 9 == 0,
+            is_primary_member=index % 5 != 0,
+            is_ministry_list_member=index % 4 == 0,
             status=statuses[(index * 7) % len(statuses)],
             expected_total_price=expected_prices[(index * 5) % len(expected_prices)],
             notes="پرونده ساختگی برای ارزیابی نمودارها" if index % 8 == 0 else "",
         )
-
-    def create_documents(self, index, claim, rng):
-        documents = []
-        evidence_statuses = list(EvidenceStatus.values)
-        document_date = date(1997 + (index % 8), 1 + (index % 12), 1 + (index % 27))
-
         if index % 5 not in {0, 4}:
-            documents.append(
-                UnionCard.objects.create(
-                    claim=claim,
-                    document_number=f"UC-DOC-{index:05d}",
-                    document_date=None if index % 19 == 0 else document_date,
-                    status=evidence_statuses[index % len(evidence_statuses)],
-                    card_number=f"CARD-{(index if index % 22 else index - 1):05d}",
-                    holder_name=str(claim.member),
-                    prepaid_amount=[350000, 500000, 740000][index % 3],
-                )
+            claim.union_card_image.save(
+                f"demo-card-{index}.png",
+                ContentFile(PLACEHOLDER_PNG + f"demo-card-{index}".encode("utf-8")),
+                save=True,
             )
+        return claim
+
+    def create_documents(self, index, claim, member, rng):
+        documents = []
+        document_date = date(1997 + (index % 8), 1 + (index % 12), 1 + (index % 27))
 
         if index % 6 != 0:
             duplicate_number = index - 1 if index % 24 == 0 else index
             documents.append(
                 PowerOfAttorney.objects.create(
                     claim=claim,
-                    document_number=f"POA-DOC-{index:05d}",
-                    document_date=None if index % 17 == 0 else document_date,
-                    status=evidence_statuses[(index + 1) % len(evidence_statuses)],
-                    principal_name="شرکت تعاونی برق",
-                    attorney_name=str(claim.member),
+                    sequence=1,
+                    date=None if index % 17 == 0 else document_date,
+                    principal_name="شرکت تعاونی مسکن کارگران برق منطقه‌ای تهران",
+                    attorney_name=str(member),
                     poa_number=f"{97000 + duplicate_number}",
                     poa_serial=f"{220000 + (duplicate_number if index % 27 else duplicate_number - 1)}",
                     notary_office_number=str([95, 117, 224, 319][index % 4]),
@@ -320,11 +322,9 @@ class Command(BaseCommand):
             duplicate_number = index - 1 if index % 28 == 0 else index
             deed = NotarialTransferDeed.objects.create(
                 claim=claim,
-                document_number=f"NTD-DOC-{index:05d}",
-                document_date=None if index % 21 == 0 else date(2002 + (index % 5), 1 + (index % 12), 1 + (index % 27)),
-                status=evidence_statuses[(index + 2) % len(evidence_statuses)],
-                transferor_name="شرکت تعاونی برق",
-                transferee_name=str(claim.member),
+                date=None if index % 21 == 0 else date(2002 + (index % 5), 1 + (index % 12), 1 + (index % 27)),
+                transferor_name="شرکت تعاونی مسکن کارگران برق منطقه‌ای تهران",
+                transferee_name=str(member),
                 deed_number=f"{49000 + duplicate_number}",
                 deed_serial=f"{980000 + duplicate_number}",
                 notary_office_number=str([95, 224, 319][index % 3]),
@@ -332,32 +332,16 @@ class Command(BaseCommand):
             )
             documents.append(deed)
 
-        if index % 3 != 0:
-            match_statuses = list(RegisteredOwnershipDeed.MatchStatus.values)
-            match_status = match_statuses[index % len(match_statuses)]
-            based_on_deed = deed if deed and match_status in {
-                RegisteredOwnershipDeed.MatchStatus.MATCHED,
-                RegisteredOwnershipDeed.MatchStatus.CONFLICTED,
-            } else None
-            based_on_number = deed.deed_number if deed else f"{49500 + index}"
-            if match_status == RegisteredOwnershipDeed.MatchStatus.CONFLICTED:
-                based_on_number = f"{int(based_on_number) + 7}"
+        if deed is not None and index % 3 != 0:
             documents.append(
                 RegisteredOwnershipDeed.objects.create(
-                    claim=claim,
-                    document_number=f"ROD-DOC-{index:05d}",
-                    document_date=None if index % 23 == 0 else date(2003 + (index % 5), 1 + (index % 12), 1 + (index % 27)),
-                    status=evidence_statuses[(index + 3) % len(evidence_statuses)],
-                    registered_reference=f"{316 + index % 5}/{1400 + index}",
+                    notarial_transfer_deed=deed,
                     ownership_booklet_number=f"{460000 + index}",
                     registration_number=f"{32000 + index}",
                     registry_book_number=str(280 + index % 15),
                     registry_page_number=str(100 + index % 300),
-                    registered_owner_name=str(claim.member),
-                    based_on_deed_number=based_on_number,
+                    registered_owner_name=str(member),
                     based_on_notary_office_number=str([95, 224, 319][index % 3]),
-                    based_on_transfer_deed=based_on_deed,
-                    based_on_match_status=match_status,
                 )
             )
         return documents
@@ -392,23 +376,26 @@ class Command(BaseCommand):
                     amount=amount,
                     destination_account=None if (index + offset) % 17 == 0 else accounts[(index + offset) % len(accounts)],
                     receipt_number="" if (index + offset) % 19 == 0 else f"REC-{duplicate_receipt:05d}-{offset + 1}",
-                    status=list(EvidenceStatus.values)[(index + offset) % len(EvidenceStatus.values)],
-                    notes="پرداخت ساختگی داشبورد" if offset == 0 and index % 12 == 0 else "",
                 )
             )
         return payments
 
-    def add_attachment(self, instance, attachment_type, sequence):
+    def add_identity_image(self, member, sequence):
+        content = PLACEHOLDER_PNG + f"demo-identity-{sequence}".encode("utf-8")
+        image = MemberIdentityImage(member=member, original_filename=f"demo-identity-{sequence}.png")
+        image.file.save(f"demo-identity-{sequence}.png", ContentFile(content), save=False)
+        image.save()
+        return image
+
+    def add_attachment(self, instance, sequence):
         content = PLACEHOLDER_PNG + f"demo-{sequence}-{instance._meta.label_lower}".encode("utf-8")
         digest = hashlib.sha256(content).hexdigest()
-        attachment = Attachment(
-            content_object=instance,
-            attachment_type=attachment_type,
+        attachment = attachments_manager(instance).model(
             title=f"پیوست ساختگی {sequence}",
             original_filename=f"demo-evidence-{sequence}.png",
             sha256=digest,
-            notes="فایل ساختگی قابل حذف با seed_dashboard_demo --clear",
         )
+        setattr(attachment, attachment.owner_field, instance)
         attachment.file.save(f"demo-evidence-{sequence}-{instance._meta.model_name}.png", ContentFile(content), save=False)
         attachment.save()
         return attachment

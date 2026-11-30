@@ -19,7 +19,9 @@ STAGING_ROOT = settings.BASE_DIR / "import_staging"
 
 ISSUE_MESSAGES = {
     "missing_required_column": "یکی از ستون‌های الزامی در فایل پیدا نشد.",
-    "missing_payment_columns": "ستون تاریخ و مبلغ اولین پرداخت الزامی است.",
+    "invalid_claim_number": "شماره عضویت باید شامل عدد و در صورت نیاز پسوند منطقه باشد.",
+    "duplicate_claim_number": "ترکیب شماره عضویت و منطقه در فایل اکسل تکراری است.",
+    "missing_payment_columns": "ستون تاریخ و مبلغ اولین واریز الزامی است.",
     "unknown_account_option": "حساب انتخاب‌شده در پایگاه داده وجود ندارد.",
     "demo_data_present": "داده‌های ساختگی داشبورد هنوز در سامانه وجود دارند.",
     "duplicate_source_member": "شماره عضویت در بیش از یک ردیف فایل تکرار شده است.",
@@ -28,25 +30,25 @@ ISSUE_MESSAGES = {
     "source_sequence_mismatch": "شماره ردیف فایل با ترتیب واقعی ردیف یکسان نیست.",
     "missing_required_value": "یک مقدار الزامی در این ردیف خالی است.",
     "national_id_unavailable": "فایل اکسل ستون کد ملی ندارد و تطبیق بر اساس شماره عضویت انجام می‌شود.",
-    "unknown_evidence_type": "عبارت منشاء ادعا شناخته نشد و به‌صورت نامشخص نگهداری می‌شود.",
-    "unknown_allocation_reference": "شناسه تخصیص با هیچ شناسه تأییدشده‌ای تطبیق ندارد.",
-    "blank_allocation_reference": "شناسه تخصیص این ردیف خالی است.",
+    "unknown_evidence_type": "عبارت مستند اصلی عضویت شناخته نشد و به‌صورت نامشخص نگهداری می‌شود.",
+    "unknown_allocation_reference": "منشاء تفویض وکالت با هیچ شناسه تأییدشده‌ای تطبیق ندارد.",
+    "blank_allocation_reference": "منشاء تفویض وکالت این ردیف خالی است.",
     "invalid_land_area": "مساحت باید عدد صحیح بر حسب مترمربع باشد.",
     "negative_land_area": "مساحت نمی‌تواند منفی باشد.",
-    "invalid_declared_total": "جمع پرداختی اعلام‌شده عدد معتبر نیست.",
-    "payment_total_mismatch": "جمع پرداختی اعلام‌شده با مجموع اقساط برابر نیست.",
-    "invalid_balance": "مقدار کسر یا مازاد پرداخت عدد معتبر نیست.",
+    "invalid_declared_total": "جمع واریزی اعلام‌شده عدد معتبر نیست.",
+    "payment_total_mismatch": "جمع واریزی اعلام‌شده با مجموع اقساط برابر نیست.",
+    "invalid_balance": "مقدار کسر یا مازاد واریز عدد معتبر نیست.",
     "negative_expected_price": "قیمت کل محاسبه‌شده نمی‌تواند منفی باشد.",
-    "derived_expected_price": "قیمت کل از جمع پرداختی و کسر یا مازاد محاسبه شده و نیازمند تأیید کارفرماست.",
+    "derived_expected_price": "قیمت کل از جمع واریزی و کسر یا مازاد محاسبه شده و نیازمند تأیید کارفرماست.",
     "invalid_account_total": "جمع مربوط به حساب مقصد عدد معتبر نیست.",
-    "invalid_payment_amount": "مبلغ پرداخت باید عدد صحیح به تومان باشد.",
-    "negative_payment_amount": "مبلغ پرداخت نمی‌تواند منفی باشد.",
-    "invalid_payment_date": "تاریخ پرداخت شمسی یا میلادی معتبر نیست.",
-    "date_without_payment": "برای این تاریخ مبلغ مثبتی وجود ندارد و پرداخت ساخته نمی‌شود.",
-    "payment_date_unknown": "مبلغ پرداخت وجود دارد اما تاریخ قابل استفاده نیست.",
-    "unknown_payment_account": "حساب مقصد این پرداخت مشخص نشده است.",
+    "invalid_payment_amount": "مبلغ واریز باید عدد صحیح به ریال باشد.",
+    "negative_payment_amount": "مبلغ واریز نمی‌تواند منفی باشد.",
+    "invalid_payment_date": "تاریخ واریز شمسی یا میلادی معتبر نیست.",
+    "date_without_payment": "برای این تاریخ مبلغ مثبتی وجود ندارد و واریز ساخته نمی‌شود.",
+    "payment_date_unknown": "مبلغ واریز وجود دارد اما تاریخ قابل استفاده نیست.",
+    "unknown_payment_account": "حساب مقصد این واریز مشخص نشده است.",
     "account_total_mismatch": "جمع مبالغ حساب‌های مقصد با مجموع اقساط برابر نیست.",
-    "unexpected_money_unit": "واحد درج‌شده تومان نیست و نیازمند بررسی است.",
+    "unexpected_money_unit": "واحد درج‌شده ریال نیست و نیازمند بررسی است.",
     "legacy_amount_not_numeric": "مقدار قدیمی عددی نیست و متن اصلی آن در یادداشت حفظ می‌شود.",
     "invalid_partial_poa_date": "تاریخ وکالتنامه ناقص معتبر نیست و فقط برای بررسی حفظ می‌شود.",
     "partial_poa_not_created": "اطلاعات وکالتنامه کامل نیست؛ رکورد وکالتنامه ساخته نمی‌شود.",
@@ -54,12 +56,12 @@ ISSUE_MESSAGES = {
     "legacy_ownership_label_preserved": "عبارت قدیمی مالکیت فقط در یادداشت حفظ می‌شود و وضعیت حقوقی را تغییر نمی‌دهد.",
     "member_identity_conflict": "شماره عضویت موجود به نام دیگری تعلق دارد.",
     "ambiguous_name_match": "این نام با شماره عضویت دیگری در سامانه وجود دارد و ادغام خودکار مجاز نیست.",
-    "demo_name_collision_ignored": "این نام فقط با یک عضو ساختگی تکرار شده است؛ دو هویت جدا نگهداری می‌شوند.",
-    "claim_identity_conflict": "شماره پرونده تولیدشده به عضو دیگری تعلق دارد.",
-    "existing_claim_conflict": "پرونده واردشده قبلی با مقادیر این فایل تفاوت دارد.",
+    "demo_name_collision_ignored": "این نام فقط با یک شخص ساختگی تکرار شده است؛ دو هویت جدا نگهداری می‌شوند.",
+    "claim_identity_conflict": "شماره عضویت تولیدشده به شخص دیگری تعلق دارد.",
+    "existing_claim_conflict": "عضویت واردشده قبلی با مقادیر این فایل تفاوت دارد.",
     "existing_claim_skipped": "این ردیف قبلاً بدون تفاوت وارد شده و دوباره ساخته نمی‌شود.",
-    "equivalent_claim_skipped": "همین پرونده قبلاً از نسخه دیگری از فایل وارد شده و دوباره ساخته نمی‌شود.",
-    "suspected_duplicate_claim": "پرونده مشابهی برای همین عضو، شناسه تخصیص و مساحت وجود دارد.",
+    "equivalent_claim_skipped": "همین عضویت قبلاً از نسخه دیگری از فایل وارد شده و دوباره ساخته نمی‌شود.",
+    "suspected_duplicate_claim": "عضویت مشابهی برای همین شخص، منشاء تفویض وکالت و مساحت وجود دارد.",
 }
 
 
@@ -149,7 +151,7 @@ def _page_data(preview, token, original_name, reports, *, committed=False):
                 "normalized_value": issue.normalized_value,
             }
         )
-    demo_count = OwnershipClaim.objects.filter(file_number__startswith="DEMO-C-").count()
+    demo_count = OwnershipClaim.objects.filter(region__name="DEMO").count()
     demo_mode = preview.options.get("allow_demo_data", False)
     return {
         "token": token,

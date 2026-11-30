@@ -8,7 +8,6 @@ from ownership_claims.models import (
     Payment,
     PowerOfAttorney,
     RegisteredOwnershipDeed,
-    UnionCard,
 )
 
 
@@ -18,6 +17,8 @@ class ModelDefaultsForm(forms.ModelForm):
         model_fields = {field.name: field for field in self._meta.model._meta.fields}
         for name, form_field in self.fields.items():
             model_field = model_fields.get(name)
+            if name == "region":
+                form_field.empty_label = "-"
             if not model_field:
                 continue
             if model_field.blank or model_field.null or model_field.default is not NOT_PROVIDED:
@@ -36,10 +37,7 @@ class MemberForm(ModelDefaultsForm):
             "national_id",
             "birth_certificate_number",
             "address",
-            "share_amount",
-            "is_primary_member",
-            "is_ministry_list_member",
-            "notes",
+            "photo",
         ]
 
 
@@ -48,14 +46,15 @@ class OwnershipClaimForm(ModelDefaultsForm):
         model = OwnershipClaim
         fields = [
             "file_number",
-            "member",
+            "region",
             "land_allocation_reference",
             "primary_evidence_type",
             "allocated_area_sqm",
-            "entitlement_units",
-            "is_free_buyer",
+            "is_primary_member",
+            "is_ministry_list_member",
             "status",
             "expected_total_price",
+            "union_card_image",
             "notes",
         ]
 
@@ -64,40 +63,38 @@ class PaymentForm(ModelDefaultsForm):
     class Meta:
         model = Payment
         fields = [
-            "paid_at",
-            "amount",
-            "destination_account",
             "receipt_number",
-            "status",
-            "notes",
+            "amount",
+            "paid_at",
+            "destination_account",
+            "payment_method", "status", "deposit_location", "payer_name",
+            "financial_document_number", "financial_document_year",
         ]
 
+    def clean_status(self):
+        if "status" not in self.data and self.instance.pk:
+            return self.instance.status
+        return self.cleaned_data.get("status") or Payment.Status.PENDING
 
-class UnionCardForm(ModelDefaultsForm):
-    class Meta:
-        model = UnionCard
-        fields = [
-            "document_number",
-            "document_date",
-            "status",
-            "notes",
-            "card_number",
-            "holder_name",
-            "prepaid_amount",
-        ]
+    def clean_payer_name(self):
+        if "payer_name" in self.data:
+            return self.cleaned_data.get("payer_name", "")
+        if self.instance.pk:
+            return self.instance.payer_name
+        claim = self.cleaned_data.get("claim")
+        membership = claim.claim_memberships.select_related("member").order_by("pk").first() if claim else None
+        return membership.member.full_name if membership else ""
 
 
 class PowerOfAttorneyForm(ModelDefaultsForm):
     class Meta:
         model = PowerOfAttorney
         fields = [
-            "document_number",
-            "document_date",
-            "status",
-            "notes",
+            "sequence",
             "principal_name",
             "attorney_name",
             "poa_number",
+            "date",
             "poa_serial",
             "notary_office_number",
             "notary_city",
@@ -108,13 +105,10 @@ class NotarialTransferDeedForm(ModelDefaultsForm):
     class Meta:
         model = NotarialTransferDeed
         fields = [
-            "document_number",
-            "document_date",
-            "status",
-            "notes",
             "transferor_name",
             "transferee_name",
             "deed_number",
+            "date",
             "deed_serial",
             "notary_office_number",
             "notary_city",
@@ -125,18 +119,11 @@ class RegisteredOwnershipDeedForm(ModelDefaultsForm):
     class Meta:
         model = RegisteredOwnershipDeed
         fields = [
-            "document_number",
-            "document_date",
-            "status",
-            "notes",
-            "registered_reference",
             "ownership_booklet_number",
             "registration_number",
             "registry_book_number",
             "registry_page_number",
             "registered_owner_name",
-            "based_on_deed_number",
+            "date",
             "based_on_notary_office_number",
-            "based_on_transfer_deed",
-            "based_on_match_status",
         ]

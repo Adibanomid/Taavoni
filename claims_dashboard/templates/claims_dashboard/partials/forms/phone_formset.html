@@ -1,11 +1,6 @@
-<div class="d-flex align-items-center justify-content-between gap-3 mb-3">
-    <div>
-        <h5 class="fs-15 mb-1">شماره‌های تماس</h5>
-        <p class="text-muted mb-0">برای هر شماره، نوع تماس را مشخص کنید.</p>
-    </div>
-    <button type="button" class="btn btn-sm btn-soft-primary" data-add-form="phones">
-        <i class="ri-add-line align-bottom me-1"></i> افزودن شماره
-    </button>
+<div class="mb-3">
+    <h5 class="fs-15 mb-1">شماره‌های تماس</h5>
+    <p class="text-muted mb-0">برای هر شماره، نوع تماس را مشخص کنید.</p>
 </div>
 
 {{ bundle.phone_formset.management_form }}
@@ -30,6 +25,10 @@
     </div>
     {% endfor %}
 </div>
+
+<button type="button" class="btn btn-sm btn-soft-primary mt-3" data-add-form="phones">
+    <i class="ri-add-line align-bottom me-1"></i> افزودن شماره
+</button>
 
 <template id="phones-empty-form">
     <div class="authoring-repeatable-row" data-form-row>

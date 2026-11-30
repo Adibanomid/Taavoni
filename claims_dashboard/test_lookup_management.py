@@ -3,12 +3,11 @@ import tempfile
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
-from django.contrib.contenttypes.models import ContentType
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from ownership_claims.models import Account, Attachment, LandAllocationReference, Member, OwnershipClaim, Payment
+from ownership_claims.models import Account, ClaimMembership, LandAllocationReference, Member, OwnershipClaim, Payment
 
 from .presentation import format_jalali
 
@@ -27,11 +26,11 @@ class LookupManagementTests(TestCase):
         self.member = Member.objects.create(membership_number="LOOKUP-M", first_name="علی", last_name="آزمون")
         self.reference = LandAllocationReference.objects.create(code="REF-USED", description="قطعه مورد استفاده")
         self.claim = OwnershipClaim.objects.create(
-            file_number="LOOKUP-C",
-            member=self.member,
+            file_number=869927263,
             land_allocation_reference=self.reference,
             allocated_area_sqm=250,
         )
+        ClaimMembership.objects.create(claim=self.claim, member=self.member, share=1)
         self.account = Account.objects.create(
             account_name="حساب استفاده‌شده",
             bank_name="بانک ملت",
@@ -45,7 +44,7 @@ class LookupManagementTests(TestCase):
         shutil.rmtree(self.media_root, ignore_errors=True)
 
     def test_account_list_supports_search_filters_sorting_and_usage_summary(self):
-        unused = Account.objects.create(account_name="حساب بدون پرداخت", account_number="20002")
+        unused = Account.objects.create(account_name="حساب بدون واریز", account_number="20002")
 
         response = self.client.get(
             reverse("claims_dashboard:accounts_page"),
@@ -133,27 +132,16 @@ class LookupManagementTests(TestCase):
 
         blocked = self.client.post(reverse("claims_dashboard:account_delete_page", args=[self.account.pk]), follow=True)
         self.assertTrue(Account.objects.filter(pk=self.account.pk).exists())
-        self.assertContains(blocked, "این حساب در ۱ پرداخت استفاده شده است")
+        self.assertContains(blocked, "این حساب در ۱ واریز استفاده شده است")
 
-    def test_unreferenced_account_delete_removes_generic_attachment_file(self):
-        account = Account.objects.create(account_name="حساب قابل حذف", account_number="30003")
-        attachment = Attachment.objects.create(
-            content_type=ContentType.objects.get_for_model(account),
-            object_id=account.pk,
-            file=SimpleUploadedFile("account.txt", b"account attachment"),
-        )
-        file_path = Path(attachment.file.path)
-
-        with self.captureOnCommitCallbacks(execute=True):
-            response = self.client.post(reverse("claims_dashboard:account_delete_page", args=[account.pk]))
-
+    def test_unreferenced_account_delete(self):
+        account = Account.objects.create(account_name="unused", account_number="30003")
+        response = self.client.post(reverse("claims_dashboard:account_delete_page", args=[account.pk]))
         self.assertRedirects(response, reverse("claims_dashboard:accounts_page"))
         self.assertFalse(Account.objects.filter(pk=account.pk).exists())
-        self.assertFalse(Attachment.objects.filter(pk=attachment.pk).exists())
-        self.assertFalse(file_path.exists())
 
     def test_allocation_list_supports_search_usage_sorting_and_metrics(self):
-        unused = LandAllocationReference.objects.create(code="REF-UNUSED", description="فاقد پرونده")
+        unused = LandAllocationReference.objects.create(code="REF-UNUSED", description="فاقد عضویت")
 
         response = self.client.get(
             reverse("claims_dashboard:allocation_references_page"),
@@ -181,7 +169,7 @@ class LookupManagementTests(TestCase):
         self.assertEqual(reference.description, "توضیح")
 
         duplicate_response = self.client.post(create_url, {"code": "663 16", "description": ""})
-        self.assertContains(duplicate_response, "این شناسه تخصیص زمین قبلاً ثبت شده است")
+        self.assertContains(duplicate_response, "این منشاء تفویض وکالت قبلاً ثبت شده است")
         self.assertEqual(LandAllocationReference.objects.filter(code="663 16").count(), 1)
 
     def test_allocation_edit_and_protected_delete(self):
@@ -196,7 +184,7 @@ class LookupManagementTests(TestCase):
             follow=True,
         )
         self.assertTrue(LandAllocationReference.objects.filter(pk=self.reference.pk).exists())
-        self.assertContains(blocked, "این شناسه تخصیص در ۱ پرونده استفاده شده است")
+        self.assertContains(blocked, "این منشاء تفویض وکالت در ۱ عضویت استفاده شده است")
 
     def test_unreferenced_allocation_can_be_deleted_and_delete_routes_are_post_only(self):
         reference = LandAllocationReference.objects.create(code="REF-DELETE")

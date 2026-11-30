@@ -1,0 +1,7 @@
+.ms-dropdown .ms-check { visibility: hidden; }
+.ms-dropdown .ms-option.active, .ms-dropdown .ms-all.active {
+    background-color: var(--vz-primary-bg-subtle, rgba(64, 81, 137, .12));
+    color: var(--vz-primary, #405189);
+    font-weight: 600;
+}
+.ms-dropdown .active .ms-check { visibility: visible; }

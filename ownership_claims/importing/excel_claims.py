@@ -1,3 +1,4 @@
+from ownership_claims.claim_numbers import split_claim_number
 import csv
 import hashlib
 import json
@@ -16,10 +17,11 @@ from django.utils import timezone
 from ownership_claims.jalali import gregorian_to_jalali, jalali_to_gregorian
 from ownership_claims.models import (
     Account,
-    EvidenceStatus,
+    ClaimMembership,
     LandAllocationReference,
     Member,
     OwnershipClaim,
+    Region,
     OwnershipClaimStatus,
     Payment,
 )
@@ -42,7 +44,7 @@ class ColumnSpec:
 
 COLUMN_SPECS = (
     ColumnSpec("source_sequence", "ردیف", "Import report only", "Compared with the physical Excel row."),
-    ColumnSpec("ministry_marker", "عضو اصلی", "Member.is_ministry_list_member", "True when the cell mentions the Ministry of Cooperatives list."),
+    ColumnSpec("ministry_marker", "عضو اصلی", "OwnershipClaim.is_ministry_list_member", "True when the cell mentions the Ministry of Cooperatives list."),
     ColumnSpec(
         "membership_number",
         "id",
@@ -58,18 +60,18 @@ COLUMN_SPECS = (
     ColumnSpec("poa_number", "شماره وکالتنامه", "OwnershipClaim.notes", "POA record is not created because principal and attorney fields are absent."),
     ColumnSpec("poa_date", "تاریخ وکالت", "OwnershipClaim.notes", "Jalali date is normalized when valid; incomplete POA remains unstructured."),
     ColumnSpec("allocated_area", "مساحت قطعات واگذاری", "OwnershipClaim.allocated_area_sqm", "Unit text is removed; whole square metres are stored."),
-    ColumnSpec("primary_member_marker", "عضویت برابر اساسنامه تعاونی", "Member.is_primary_member", "True only for an explicit primary-member value."),
+    ColumnSpec("primary_member_marker", "عضویت برابر اساسنامه تعاونی", "OwnershipClaim.is_primary_member", "True only for an explicit primary-member value."),
     ColumnSpec("allocation_reference", "مستند تفویض وکالت قانونی یا فاقدوجاهت قانونی", "OwnershipClaim.land_allocation_reference", "Must match an existing reference; unknown values block import.", True),
-    ColumnSpec("free_buyer", "خریدار آزاد (غیر عضو- عدم وجود زمین)", "OwnershipClaim.is_free_buyer", "Nonblank affirmative values map to true."),
+    ColumnSpec("free_buyer", "خریدار آزاد (غیر عضو- عدم وجود زمین)", "Ignored", "The free-buyer flag was removed from the data model (phase 2.12); the column is accepted and not imported."),
     ColumnSpec("card_paid_amount", "مبلغ واریزی هر کارت (امتیاز قطعات) به حساب تعاونی", "OwnershipClaim.notes", "Preserved in notes; no UnionCard is fabricated without card identity."),
-    ColumnSpec("card_paid_unit", "واحد", "Validation only", "Expected to be Toman when an amount exists."),
+    ColumnSpec("card_paid_unit", "واحد", "Validation only", "Expected to be Rial when an amount exists."),
     ColumnSpec("extra_collected", "اضافه دریافتی متهمان بابت هر کارت از خریداران", "OwnershipClaim.notes", "Preserved as legacy investigation data."),
     ColumnSpec("extra_collected_unit", "واحد", "Validation only", "Second repeated unit column, resolved by column order."),
     ColumnSpec("fictional_amount", "مبالغ صوری اعمال شده برای هر کارت در حساب های تعاونی", "OwnershipClaim.notes", "Preserved as legacy investigation data."),
     ColumnSpec("ownership_text", "توضیحات (دارای مالکیت /فاقد مالکیت)", "OwnershipClaim.notes", "Preserved verbatim; claim status remains needs-review."),
     ColumnSpec("membership_text", "عضویت", "OwnershipClaim.notes", "Preserved when it contains meaningful text."),
-    ColumnSpec("declared_total_paid", "جمع کل پرداختی عضو پرداختی", "Reconciliation", "Must equal the sum of imported installment amounts."),
-    ColumnSpec("balance", "کسر یا مازاد پرداخت از قیمت کل", "OwnershipClaim.expected_total_price", "Expected price is derived as declared total plus this signed difference."),
+    ColumnSpec("declared_total_paid", "جمع کل واریزی عضو واریزی", "Reconciliation", "Must equal the sum of imported installment amounts."),
+    ColumnSpec("balance", "کسر یا مازاد واریز از قیمت کل", "OwnershipClaim.expected_total_price", "Expected price is derived as declared total plus this signed difference."),
     ColumnSpec("last_person_first_name", "نام نفر آخر", "OwnershipClaim.notes", "Preserved as legacy transfer-chain information."),
     ColumnSpec("last_person_last_name", "فامیلی نفر آخر", "OwnershipClaim.notes", "Preserved as legacy transfer-chain information."),
     ColumnSpec("paid_to_union", "در وجه تعاونی", "Payment account policy", "Used only to classify the explicit account mapping."),
@@ -115,7 +117,6 @@ class RowPlan:
     land_allocation_reference_code: str
     primary_evidence_type: str
     allocated_area_sqm: Decimal | None
-    is_free_buyer: bool
     expected_total_price: Decimal | None
     declared_total_paid: Decimal | None
     notes: str
@@ -195,7 +196,8 @@ def normalize_text(value):
 
 
 def normalize_header(value):
-    text = normalize_text(value).lower()
+    # UI terminology changed; spreadsheets using the legacy wording remain valid.
+    text = normalize_text(value).lower().replace("پرداخت", "واریز")
     return re.sub(r"[\s‌]+", " ", text).strip()
 
 
@@ -340,7 +342,7 @@ class ExcelClaimImporter:
             for reference in LandAllocationReference.objects.all()
         }
 
-        demo_claim_count = OwnershipClaim.objects.filter(file_number__startswith="DEMO-C-").count()
+        demo_claim_count = OwnershipClaim.objects.filter(region__name="DEMO").count()
         if demo_claim_count and not self.allow_demo_data:
             global_issues.append(
                 ImportIssue(
@@ -357,6 +359,7 @@ class ExcelClaimImporter:
         plans = []
         seen_memberships = {}
         seen_names = {}
+        seen_claim_identities = {}
         for excel_row, values in enumerate(rows, start=2):
             if not any(value not in (None, "") for value in values):
                 continue
@@ -367,6 +370,14 @@ class ExcelClaimImporter:
                 account_map,
                 allocation_reference_map,
             )
+            try:
+                identity = split_claim_number(plan.claim_file_number)
+                if identity in seen_claim_identities:
+                    plan.issues.append(self._issue("blocking", "duplicate_claim_number", "Claim number and region already appear in this workbook.", plan, "claim_file_number", plan.claim_file_number, "", "OwnershipClaim"))
+                else:
+                    seen_claim_identities[identity] = excel_row
+            except ValueError:
+                pass
             if plan.membership_number:
                 if plan.membership_number in seen_memberships:
                     plan.issues.append(
@@ -464,8 +475,8 @@ class ExcelClaimImporter:
             )
 
         for position, ordinal in enumerate(PAYMENT_ORDINALS, start=1):
-            date_header = normalize_header(f"{ordinal} تاریخ پرداخت")
-            amount_header = normalize_header(f"مبلغ {ordinal} پرداختی به حساب تعاونی")
+            date_header = normalize_header(f"{ordinal} تاریخ واریز")
+            amount_header = normalize_header(f"مبلغ {ordinal} واریزی به حساب تعاونی")
             date_indexes = [index for index, value in enumerate(normalized_headers) if value == date_header]
             amount_indexes = [index for index, value in enumerate(normalized_headers) if value == amount_header]
             date_key = f"payment_{position}_date"
@@ -477,7 +488,7 @@ class ExcelClaimImporter:
             mapping.extend(
                 [
                     {
-                        "source_header": f"{ordinal} تاریخ پرداخت",
+                        "source_header": f"{ordinal} تاریخ واریز",
                         "actual_header": headers[date_indexes[0]] if date_indexes else "",
                         "canonical_key": date_key,
                         "destination": "Payment.paid_at",
@@ -485,11 +496,11 @@ class ExcelClaimImporter:
                         "required": position == 1,
                     },
                     {
-                        "source_header": f"مبلغ {ordinal} پرداختی به حساب تعاونی",
+                        "source_header": f"مبلغ {ordinal} واریزی به حساب تعاونی",
                         "actual_header": headers[amount_indexes[0]] if amount_indexes else "",
                         "canonical_key": amount_key,
                         "destination": "Payment.amount",
-                        "policy": "Positive Toman values become repeatable Payment records; zero means no payment.",
+                        "policy": "Positive Rial values become repeatable Payment records; zero means no payment.",
                         "required": position == 1,
                     },
                 ]
@@ -539,7 +550,8 @@ class ExcelClaimImporter:
         membership_number = normalize_identifier(self._cell(values, indexes, "membership_number"))
         first_name = normalize_text(self._cell(values, indexes, "first_name"))
         last_name = normalize_text(self._cell(values, indexes, "last_name"))
-        claim_file_number = f"{self.claim_prefix}-{membership_number}"[:100] if membership_number else ""
+        # claim_file_number = f"{self.claim_prefix}-{membership_number}"[:100] if membership_number else ""
+        claim_file_number = membership_number if membership_number else ""
         plan = RowPlan(
             excel_row=excel_row,
             source_sequence=source_sequence,
@@ -556,7 +568,6 @@ class ExcelClaimImporter:
             land_allocation_reference_code="",
             primary_evidence_type=evidence_type(self._cell(values, indexes, "primary_evidence")),
             allocated_area_sqm=None,
-            is_free_buyer=truthy_marker(self._cell(values, indexes, "free_buyer")),
             expected_total_price=None,
             declared_total_paid=None,
             notes="",
@@ -698,7 +709,7 @@ class ExcelClaimImporter:
             amount, amount_state = parse_decimal(amount_source)
             paid_at, date_state, normalized_date = parse_jalali_or_gregorian_date(date_source)
             if amount_state == "invalid" or (amount is not None and amount != amount.to_integral_value()):
-                plan.issues.append(self._issue("blocking", "invalid_payment_amount", f"Payment {position} amount must be a whole Toman value.", plan, f"payment_{position}_amount", json_value(amount_source), json_value(amount), "Payment.amount"))
+                plan.issues.append(self._issue("blocking", "invalid_payment_amount", f"Payment {position} amount must be a whole Rial value.", plan, f"payment_{position}_amount", json_value(amount_source), json_value(amount), "Payment.amount"))
                 continue
             if amount is not None and amount < 0:
                 plan.issues.append(self._issue("blocking", "negative_payment_amount", f"Payment {position} amount cannot be negative.", plan, f"payment_{position}_amount", json_value(amount), json_value(amount), "Payment.amount"))
@@ -728,16 +739,16 @@ class ExcelClaimImporter:
         ):
             amount, amount_state = parse_decimal(self._cell(values, indexes, amount_key))
             unit = normalize_text(self._cell(values, indexes, unit_key))
-            if amount_state == "value" and unit and "تومان" not in unit:
+            if amount_state == "value" and unit and "ریال" not in unit:
                 plan.issues.append(
                     self._issue(
                         "warning",
                         "unexpected_money_unit",
-                        "The workbook unit is not Toman; the amount will still be interpreted as Toman by project policy.",
+                        "The workbook unit is not Rial; the amount will still be interpreted as Rial by project policy.",
                         plan,
                         unit_key,
                         unit,
-                        "تومان",
+                        "ریال",
                         "Import validation",
                     )
                 )
@@ -764,7 +775,7 @@ class ExcelClaimImporter:
         for key, label in money_fields:
             value, state = parse_decimal(self._cell(values, indexes, key))
             if state == "value":
-                notes.append(f"{label}: {value:.0f} تومان")
+                notes.append(f"{label}: {value:.0f} ریال")
             elif state == "invalid":
                 source_value = normalize_text(self._cell(values, indexes, key))
                 notes.append(f"{label} (متن اصلی): {source_value}")
@@ -812,7 +823,7 @@ class ExcelClaimImporter:
             plan.issues.append(self._issue("warning", "partial_union_card_not_created", "A card-related amount exists without a card number or holder details; no UnionCard record will be fabricated.", plan, "card_paid_amount", json_value(card_amount), json_value(card_amount), "OwnershipClaim.notes/import report"))
 
         if normalize_text(self._cell(values, indexes, "ownership_text")):
-            plan.issues.append(self._issue("warning", "legacy_ownership_label_preserved", "Workbook ownership wording is preserved in notes; claim status remains needs-review pending legal assessment.", plan, "ownership_text", normalize_text(self._cell(values, indexes, "ownership_text")), OwnershipClaimStatus.NEEDS_REVIEW, "OwnershipClaim.status/notes"))
+            plan.issues.append(self._issue("warning", "legacy_ownership_label_preserved", "Workbook ownership wording is preserved in notes; claim status remains needs-review pending legal assessment.", plan, "ownership_text", normalize_text(self._cell(values, indexes, "ownership_text")), OwnershipClaimStatus.UNCONFIRMED, "OwnershipClaim.status/notes"))
 
     def _resolve_identity(self, plan):
         if not plan.membership_number or not plan.first_name or not plan.last_name:
@@ -844,11 +855,17 @@ class ExcelClaimImporter:
             elif demo_name_matches.exists():
                 plan.issues.append(self._issue("blocking", "ambiguous_name_match", "A fabricated member has this name under another membership number; enable demo-data mode only for a presentation import.", plan, "member", f"{plan.first_name} {plan.last_name}", ", ".join(demo_name_matches.values_list("membership_number", flat=True)[:5]), "Member"))
 
-        existing_claim = OwnershipClaim.objects.filter(file_number=plan.claim_file_number).first()
+        try:
+            number, region_name = split_claim_number(plan.claim_file_number)
+        except ValueError as exc:
+            plan.issues.append(self._issue("blocking", "invalid_claim_number", str(exc), plan, "claim_file_number", plan.claim_file_number, "", "OwnershipClaim"))
+            return
+        identity = {"file_number": number, "region__name": region_name} if region_name else {"file_number": number, "region__isnull": True}
+        existing_claim = OwnershipClaim.objects.filter(**identity).first()
         if existing_claim:
             plan.claim_id = existing_claim.pk
-            if plan.member_id != existing_claim.member_id:
-                plan.issues.append(self._issue("blocking", "claim_identity_conflict", "Derived claim number already belongs to another member.", plan, "claim_file_number", plan.claim_file_number, str(existing_claim.member_id), "OwnershipClaim.member"))
+            if plan.member_id and not existing_claim.members.filter(pk=plan.member_id).exists():
+                plan.issues.append(self._issue("blocking", "claim_identity_conflict", "Derived claim number already belongs to another member.", plan, "claim_file_number", plan.claim_file_number, existing_claim.members_full_name, "OwnershipClaim.members"))
                 return
             differences = self._claim_differences(existing_claim, plan)
             if differences:
@@ -863,6 +880,7 @@ class ExcelClaimImporter:
                 land_allocation_reference_id=plan.land_allocation_reference_id,
                 allocated_area_sqm=plan.allocated_area_sqm,
             ).prefetch_related("payments")
+            suspected = suspected.filter(region__name=region_name) if region_name else suspected.filter(region__isnull=True)
             if suspected.exists():
                 equivalent_claim = next(
                     (claim for claim in suspected if not self._claim_differences(claim, plan)),
@@ -871,7 +889,7 @@ class ExcelClaimImporter:
                 if equivalent_claim:
                     proposed_file_number = plan.claim_file_number
                     plan.claim_id = equivalent_claim.pk
-                    plan.claim_file_number = equivalent_claim.file_number
+                    plan.claim_file_number = str(equivalent_claim)
                     plan.action = "skip"
                     plan.issues.append(
                         self._issue(
@@ -886,7 +904,7 @@ class ExcelClaimImporter:
                         )
                     )
                 else:
-                    plan.issues.append(self._issue("blocking", "suspected_duplicate_claim", "Member already has another claim with the same allocation reference and area, but its core values or payments differ.", plan, "claim", plan.claim_file_number, ", ".join(suspected.values_list("file_number", flat=True)[:5]), "OwnershipClaim"))
+                    plan.issues.append(self._issue("blocking", "suspected_duplicate_claim", "Member already has another claim with the same allocation reference and area, but its core values or payments differ.", plan, "claim", plan.claim_file_number, ", ".join(str(claim) for claim in suspected[:5]), "OwnershipClaim"))
 
     @staticmethod
     def _claim_differences(existing_claim, plan):
@@ -895,7 +913,6 @@ class ExcelClaimImporter:
             ("land_allocation_reference", existing_claim.land_allocation_reference_id, plan.land_allocation_reference_id),
             ("allocated_area_sqm", existing_claim.allocated_area_sqm, plan.allocated_area_sqm),
             ("primary_evidence_type", existing_claim.primary_evidence_type, plan.primary_evidence_type),
-            ("is_free_buyer", existing_claim.is_free_buyer, plan.is_free_buyer),
             ("expected_total_price", existing_claim.expected_total_price, plan.expected_total_price),
         )
         for field_name, current, proposed in comparisons:
@@ -947,49 +964,41 @@ class ExcelClaimImporter:
         created_claims = 0
         skipped_claims = 0
         created_payments = 0
-        imported_file_numbers = []
+        imported_claim_ids = []
 
         for row in preview.valid_rows:
             if row.action == "skip":
                 skipped_claims += 1
-                imported_file_numbers.append(row.claim_file_number)
+                imported_claim_ids.append(row.claim_id)
                 continue
             if row.member_id:
                 member = Member.objects.select_for_update().get(pk=row.member_id)
-                update_fields = []
-                if row.is_primary_member and not member.is_primary_member:
-                    member.is_primary_member = True
-                    update_fields.append("is_primary_member")
-                if row.is_ministry_list_member and not member.is_ministry_list_member:
-                    member.is_ministry_list_member = True
-                    update_fields.append("is_ministry_list_member")
-                if update_fields:
-                    update_fields.append("updated_at")
-                    member.save(update_fields=update_fields)
                 reused_members += 1
             else:
                 member = Member.objects.create(
                     membership_number=row.membership_number,
                     first_name=row.first_name,
                     last_name=row.last_name,
-                    is_primary_member=row.is_primary_member,
-                    is_ministry_list_member=row.is_ministry_list_member,
                 )
                 created_members += 1
 
+            number, region_name = split_claim_number(row.claim_file_number)
+            region = Region.objects.get_or_create(name=region_name)[0] if region_name else None
             claim = OwnershipClaim.objects.create(
-                file_number=row.claim_file_number,
-                member=member,
+                file_number=number,
+                region=region,
                 land_allocation_reference_id=row.land_allocation_reference_id,
                 primary_evidence_type=row.primary_evidence_type,
                 allocated_area_sqm=row.allocated_area_sqm,
-                is_free_buyer=row.is_free_buyer,
-                status=OwnershipClaimStatus.NEEDS_REVIEW,
+                is_primary_member=row.is_primary_member,
+                is_ministry_list_member=row.is_ministry_list_member,
+                status=OwnershipClaimStatus.UNCONFIRMED,
                 expected_total_price=row.expected_total_price,
                 notes=row.notes,
             )
+            ClaimMembership.objects.create(claim=claim, member=member, share=Decimal("1"))
             created_claims += 1
-            imported_file_numbers.append(claim.file_number)
+            imported_claim_ids.append(claim.pk)
             Payment.objects.bulk_create(
                 [
                     Payment(
@@ -997,14 +1006,13 @@ class ExcelClaimImporter:
                         paid_at=payment.paid_at,
                         amount=payment.amount,
                         destination_account_id=payment.destination_account_id,
-                        status=EvidenceStatus.UNVERIFIED,
                     )
                     for payment in row.payments
                 ]
             )
             created_payments += len(row.payments)
 
-        imported_claims = OwnershipClaim.objects.filter(file_number__in=imported_file_numbers)
+        imported_claims = OwnershipClaim.objects.filter(pk__in=imported_claim_ids)
         database_payment_total = Payment.objects.filter(claim__in=imported_claims).aggregate(total=Sum("amount"))["total"] or Decimal("0")
         source_payment_total = sum((row.payment_total for row in preview.valid_rows), Decimal("0"))
         preview.reconciliation = {
@@ -1137,7 +1145,7 @@ def write_import_reports(preview, output_dir, timestamp=None):
         f"- Planned creates: {summary['planned_creates']}",
         f"- Planned skips: {summary['planned_skips']}",
         f"- Planned payments: {summary['planned_payments']}",
-        f"- Planned payment total: {summary['planned_payment_total']} Toman",
+        f"- Planned payment total: {summary['planned_payment_total']} Rial",
         "",
         "## Row Summary",
         "",

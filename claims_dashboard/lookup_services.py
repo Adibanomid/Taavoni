@@ -5,7 +5,7 @@ from django.db.models import Count, DecimalField, Q, Sum, Value
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
 
-from ownership_claims.models import Account, LandAllocationReference
+from ownership_claims.models import Account, LandAllocationReference, Region
 
 from .deletion_services import attachment_queryset_for_targets, delete_attachment_queryset
 from .presentation import format_jalali
@@ -112,7 +112,7 @@ def delete_account(account):
     payment_count = account.payments.count()
     if payment_count:
         raise LookupDeletionBlockedError(
-            f"این حساب در {_persian_number(payment_count)} پرداخت استفاده شده است و قابل حذف نیست."
+            f"این حساب در {_persian_number(payment_count)} واریز استفاده شده است و قابل حذف نیست."
         )
     delete_attachment_queryset(attachment_queryset_for_targets([account]))
     account_name = account.account_name
@@ -125,7 +125,7 @@ def delete_allocation_reference(reference):
     claim_count = reference.ownership_claims.count()
     if claim_count:
         raise LookupDeletionBlockedError(
-            f"این شناسه تخصیص در {_persian_number(claim_count)} پرونده استفاده شده است و قابل حذف نیست."
+            f"این منشاء تفویض وکالت در {_persian_number(claim_count)} عضویت استفاده شده است و قابل حذف نیست."
         )
     delete_attachment_queryset(attachment_queryset_for_targets([reference]))
     code = reference.code
@@ -139,3 +139,27 @@ def get_account(pk):
 
 def get_allocation_reference(pk):
     return get_object_or_404(LandAllocationReference, pk=pk)
+
+
+def list_regions(params):
+    query = Region.objects.annotate(claim_count=Count("ownership_claims"))
+    if params.get("q"):
+        query = query.filter(name__icontains=params["q"].strip())
+    if params.get("usage") == "used":
+        query = query.filter(claim_count__gt=0)
+    elif params.get("usage") == "unused":
+        query = query.filter(claim_count=0)
+    query = _sort(query, params.get("sort"), {"name": "name", "claim_count": "claim_count", "updated_at": "updated_at"}, "name")
+    paged = paginate(query, params.get("page"), params.get("page_size", 50))
+    for region in paged["items"]:
+        region.updated_at_display = format_jalali(region.updated_at)
+    return paged
+
+
+@transaction.atomic
+def delete_region(region):
+    if region.ownership_claims.exists():
+        raise LookupDeletionBlockedError("این منطقه در عضویت‌ها استفاده شده و قابل حذف نیست.")
+    name = region.name
+    region.delete()
+    return name

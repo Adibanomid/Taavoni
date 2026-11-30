@@ -1,15 +1,14 @@
 from collections import defaultdict
 from decimal import Decimal
 
-from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Count
 from django.urls import reverse
 
 from ownership_claims.models import (
     Account,
-    Attachment,
     Member,
+    MemberIdentityImage,
     MemberPhone,
     NotarialTransferDeed,
     OwnershipClaim,
@@ -17,7 +16,6 @@ from ownership_claims.models import (
     Payment,
     PowerOfAttorney,
     RegisteredOwnershipDeed,
-    UnionCard,
 )
 
 from .presentation import format_jalali, gregorian_to_jalali
@@ -25,9 +23,7 @@ from .services import apply_claim_filters, apply_claim_search, claim_filter_opti
 
 
 SUSPICIOUS_STATUSES = {
-    OwnershipClaimStatus.SUSPICIOUS,
     OwnershipClaimStatus.SUSPECTED_FORGERY,
-    OwnershipClaimStatus.CONFIRMED_FORGERY,
 }
 
 IRAN_CITY_LOCATIONS = {
@@ -70,7 +66,7 @@ def normalize_city_name(value):
         (value or "")
         .replace("ي", "ی")
         .replace("ك", "ک")
-        .replace("\u200c", " ")
+        .replace("‌", " ")
         .split()
     )
 
@@ -89,12 +85,7 @@ def as_int(value):
 def base_claim_queryset(params):
     queryset = apply_claim_search(claim_queryset(), params.get("q"))
     queryset = apply_claim_filters(queryset, params)
-    return queryset.select_related(
-        "union_card",
-        "power_of_attorney",
-        "notarial_transfer_deed",
-        "registered_ownership_deed",
-    ).order_by("pk")
+    return queryset.prefetch_related("members").order_by("pk")
 
 
 def claim_row(claim, reason=None, score=None):
@@ -103,7 +94,8 @@ def claim_row(claim, reason=None, score=None):
     return {
         "id": claim.pk,
         "file_number": claim.file_number,
-        "member": str(claim.member),
+        "file_number_display": str(claim),
+        "member": claim.members_full_name,
         "allocation_reference": claim.land_allocation_reference.code if claim.land_allocation_reference else "-",
         "status": claim.status,
         "status_label": claim.get_status_display(),
@@ -145,14 +137,19 @@ def attachment_coverage_row(label, model, object_ids):
     ids = list(object_ids)
     if not ids:
         return {"label": label, "present": 0, "missing": 0, "total": 0}
-    content_type = ContentType.objects.get_for_model(model)
-    attached = (
-        Attachment.objects.filter(content_type=content_type, object_id__in=ids)
-        .values("object_id")
-        .distinct()
-        .count()
-    )
+    attached = model.objects.filter(pk__in=ids, attachments__isnull=False).distinct().count()
     return {"label": label, "present": attached, "missing": len(ids) - attached, "total": len(ids)}
+
+
+def person_documents_coverage_row(members):
+    """A person counts as documented when a photo or at least one identity
+    image is stored on the person (not on any claim)."""
+    ids = [member.pk for member in members]
+    if not ids:
+        return {"label": "شخص", "present": 0, "missing": 0, "total": 0}
+    with_images = set(MemberIdentityImage.objects.filter(member_id__in=ids).values_list("member_id", flat=True))
+    present = sum(1 for member in members if member.photo or member.pk in with_images)
+    return {"label": "شخص", "present": present, "missing": len(ids) - present, "total": len(ids)}
 
 
 def duplicate_groups(queryset, field_name, label):
@@ -171,34 +168,23 @@ def priority_item(claim):
     reasons = []
     score = 0
     status_scores = {
-        OwnershipClaimStatus.CONFIRMED_FORGERY: 100,
-        OwnershipClaimStatus.SUSPECTED_FORGERY: 90,
-        OwnershipClaimStatus.SUSPICIOUS: 75,
-        OwnershipClaimStatus.DISPUTED: 60,
-        OwnershipClaimStatus.NEEDS_REVIEW: 45,
+        OwnershipClaimStatus.SUSPECTED_FORGERY: 100,
+        OwnershipClaimStatus.UNCONFIRMED: 30,
+        OwnershipClaimStatus.INCOMPLETE: 20,
     }
     if claim.status in status_scores:
         score += status_scores[claim.status]
         reasons.append(claim.get_status_display())
-
-    registered_deed = related_or_none(claim, "registered_ownership_deed")
-    if registered_deed:
-        if registered_deed.based_on_match_status == RegisteredOwnershipDeed.MatchStatus.CONFLICTED:
-            score += 70
-            reasons.append("مغایرت سند مبنا")
-        elif registered_deed.based_on_match_status == RegisteredOwnershipDeed.MatchStatus.UNMATCHED:
-            score += 50
-            reasons.append("فاقد بنچاق مبنا")
 
     if not any(document_flags(claim)):
         score += 45
         reasons.append("فاقد هرگونه مدرک")
     if not claim.has_any_payment:
         score += 35
-        reasons.append("فاقد پرداخت")
+        reasons.append("فاقد واریز")
     if not claim.has_any_attachment:
         score += 15
-        reasons.append("فاقد پیوست پرونده")
+        reasons.append("فاقد پیوست عضویت")
 
     paid = Decimal(claim.computed_total_paid_amount or 0)
     if claim.expected_total_price is not None:
@@ -208,20 +194,26 @@ def priority_item(claim):
             reasons.append("دارای مانده بدهی")
         elif balance < 0:
             score += 20
-            reasons.append("اضافه پرداخت")
+            reasons.append("اضافه واریز")
     return score, "، ".join(reasons[:3]) or "بررسی عمومی"
 
 
 def build_dashboard(params):
     claims = list(base_claim_queryset(params))
     claim_ids = [claim.pk for claim in claims]
-    member_ids = sorted({claim.member_id for claim in claims})
+    member_ids = sorted({member.pk for claim in claims for member in claim.members.all()})
     members = list(Member.objects.filter(pk__in=member_ids))
     payments = list(Payment.objects.filter(claim_id__in=claim_ids).select_related("destination_account"))
-    union_cards = list(UnionCard.objects.filter(claim_id__in=claim_ids))
     powers_of_attorney = list(PowerOfAttorney.objects.filter(claim_id__in=claim_ids))
     notarial_deeds = list(NotarialTransferDeed.objects.filter(claim_id__in=claim_ids))
-    registered_deeds = list(RegisteredOwnershipDeed.objects.filter(claim_id__in=claim_ids))
+    registered_deeds = list(RegisteredOwnershipDeed.objects.filter(notarial_transfer_deed__claim_id__in=claim_ids).select_related("notarial_transfer_deed"))
+    union_card_present_count = sum(1 for claim in claims if claim.has_union_card)
+
+    registered_deeds_by_claim = defaultdict(list)
+    for deed in registered_deeds:
+        registered_deeds_by_claim[deed.claim_id].append(deed)
+    for claim in claims:
+        claim._registered_deeds = registered_deeds_by_claim.get(claim.pk, [])
 
     poa_city_counts = defaultdict(int)
     poas_without_city = 0
@@ -283,27 +275,27 @@ def build_dashboard(params):
     claims_without_documents = sum(1 for claim in claims if not any(document_flags(claim)))
     claims_without_payment = sum(1 for claim in claims if not claim.has_any_payment)
     suspicious_claims = sum(1 for claim in claims if claim.status in SUSPICIOUS_STATUSES)
-    needs_review_claims = sum(1 for claim in claims if claim.status == OwnershipClaimStatus.NEEDS_REVIEW)
+    needs_review_claims = sum(1 for claim in claims if claim.status == OwnershipClaimStatus.UNCONFIRMED)
 
     claims_url = reverse("claims_dashboard:claims_page")
     members_url = reverse("claims_dashboard:members_page")
 
     summary_cards = [
-        {"label": "پرونده‌های ادعا", "value": total_claims, "icon": "ri-file-search-line", "color": "primary", "href": claims_url, "create_url": f"{claims_url}new/", "create_label": "ساخت پرونده جدید"},
-        {"label": "اعضای مرتبط", "value": len(members), "icon": "ri-team-line", "color": "info", "href": members_url, "create_url": f"{members_url}new/", "create_label": "ساخت عضو جدید"},
-        {"label": "نیازمند بررسی", "value": needs_review_claims, "icon": "ri-search-eye-line", "color": "warning", "href": f"{claims_url}?status=needs_review"},
+        {"label": "عضویت‌ها", "value": total_claims, "icon": "ri-file-search-line", "color": "primary", "href": claims_url, "create_url": f"{claims_url}new/", "create_label": "ساخت عضویت جدید"},
+        {"label": "اشخاص", "value": len(members), "icon": "ri-team-line", "color": "info", "href": members_url, "create_url": f"{members_url}new/", "create_label": "ساخت شخص جدید"},
+        {"label": "نیازمند بررسی", "value": needs_review_claims, "icon": "ri-search-eye-line", "color": "warning", "href": f"{claims_url}?status=unconfirmed"},
         {"label": "مشکوک یا جعل", "value": suspicious_claims, "icon": "ri-alarm-warning-line", "color": "danger", "href": f"{claims_url}?risk_status=true"},
         {"label": "فاقد هرگونه مدرک", "value": claims_without_documents, "icon": "ri-file-warning-line", "color": "warning", "href": f"{claims_url}?missing_all_documents=true"},
-        {"label": "فاقد پرداخت", "value": claims_without_payment, "icon": "ri-bank-card-line", "color": "danger", "href": f"{claims_url}?has_payment=false"},
+        {"label": "فاقد واریز", "value": claims_without_payment, "icon": "ri-bank-card-line", "color": "danger", "href": f"{claims_url}?has_payment=false"},
         {"label": "مجموع مساحت ادعاشده", "value": as_int(total_area), "suffix": "متر مربع", "icon": "ri-ruler-2-line", "color": "success", "href": claims_url},
-        {"label": "مجموع پرداختی", "value": as_int(total_paid), "suffix": "تومان", "icon": "ri-money-dollar-circle-line", "color": "secondary", "href": f"{claims_url}?has_payment=true"},
+        {"label": "مجموع واریزی", "value": as_int(total_paid), "suffix": "ریال", "icon": "ri-money-dollar-circle-line", "color": "secondary", "href": f"{claims_url}?has_payment=true"},
     ]
     financial_cards = [
-        {"label": "قیمت مورد انتظار", "value": as_int(total_expected), "suffix": "تومان", "color": "primary"},
-        {"label": "مانده بدهی مثبت", "value": as_int(positive_debt), "suffix": "تومان", "color": "danger"},
-        {"label": "تسویه کامل", "value": paid_in_full, "suffix": "پرونده", "color": "success"},
-        {"label": "اضافه پرداخت", "value": overpaid, "suffix": "پرونده", "color": "warning"},
-        {"label": "قیمت نامشخص", "value": missing_expected_price, "suffix": "پرونده", "color": "secondary"},
+        {"label": "قیمت مورد انتظار", "value": as_int(total_expected), "suffix": "ریال", "color": "primary"},
+        {"label": "مانده بدهی مثبت", "value": as_int(positive_debt), "suffix": "ریال", "color": "danger"},
+        {"label": "تسویه کامل", "value": paid_in_full, "suffix": "عضویت", "color": "success"},
+        {"label": "اضافه واریز", "value": overpaid, "suffix": "عضویت", "color": "warning"},
+        {"label": "قیمت نامشخص", "value": missing_expected_price, "suffix": "عضویت", "color": "secondary"},
     ]
 
     status_counts = defaultdict(int)
@@ -318,9 +310,9 @@ def build_dashboard(params):
     }
     document_chart = {
         "categories": ["کارت تعاونی", "وکالتنامه", "بنچاق", "سند مالکیت ثبتی"],
-        "present": [len(union_cards), len(powers_of_attorney), len(notarial_deeds), len(registered_deeds)],
+        "present": [union_card_present_count, len(powers_of_attorney), len(notarial_deeds), len(registered_deeds)],
         "missing": [
-            total_claims - len(union_cards),
+            total_claims - union_card_present_count,
             total_claims - len(powers_of_attorney),
             total_claims - len(notarial_deeds),
             total_claims - len(registered_deeds),
@@ -428,22 +420,19 @@ def build_dashboard(params):
         "counts": [row["count"] for row in payment_account_rows],
     }
 
-    match_counts = defaultdict(int)
-    for deed in registered_deeds:
-        match_counts[deed.based_on_match_status] += 1
-    deed_chain_chart = {
-        "categories": [label for _value, label in RegisteredOwnershipDeed.MatchStatus.choices],
-        "values": [match_counts[value] for value, _label in RegisteredOwnershipDeed.MatchStatus.choices],
-    }
-
     attachment_coverage = [
-        attachment_coverage_row("عضو", Member, member_ids),
-        attachment_coverage_row("پرونده", OwnershipClaim, claim_ids),
-        attachment_coverage_row("کارت تعاونی", UnionCard, [item.pk for item in union_cards]),
+        person_documents_coverage_row(members),
+        attachment_coverage_row("عضویت", OwnershipClaim, claim_ids),
+        {
+            "label": "کارت تعاونی",
+            "present": union_card_present_count,
+            "missing": total_claims - union_card_present_count,
+            "total": total_claims,
+        },
         attachment_coverage_row("وکالتنامه", PowerOfAttorney, [item.pk for item in powers_of_attorney]),
         attachment_coverage_row("بنچاق", NotarialTransferDeed, [item.pk for item in notarial_deeds]),
         attachment_coverage_row("سند ثبتی", RegisteredOwnershipDeed, [item.pk for item in registered_deeds]),
-        attachment_coverage_row("پرداخت", Payment, [item.pk for item in payments]),
+        attachment_coverage_row("واریز", Payment, [item.pk for item in payments]),
     ]
     attachment_chart = {
         "categories": [row["label"] for row in attachment_coverage],
@@ -452,11 +441,10 @@ def build_dashboard(params):
     }
 
     member_profile_chart = {
-        "categories": ["عضو اصلی", "فهرست وزارت تعاون", "خریدار آزاد"],
+        "categories": ["عضو اصلی", "فهرست وزارت تعاون"],
         "values": [
-            sum(1 for member in members if member.is_primary_member),
-            sum(1 for member in members if member.is_ministry_list_member),
-            sum(1 for claim in claims if claim.is_free_buyer),
+            sum(1 for claim in claims if claim.is_primary_member),
+            sum(1 for claim in claims if claim.is_ministry_list_member),
         ],
     }
 
@@ -464,26 +452,24 @@ def build_dashboard(params):
         MemberPhone.objects.filter(member_id__in=member_ids).values_list("member_id", flat=True)
     )
     missing_info = [
-        {"label": "اعضای فاقد کد ملی", "count": sum(1 for member in members if not member.national_id)},
-        {"label": "اعضای فاقد شماره تماس", "count": sum(1 for member in members if member.pk not in member_phone_ids)},
-        {"label": "پرونده‌های فاقد شناسه تخصیص", "count": sum(1 for claim in claims if not claim.land_allocation_reference_id)},
-        {"label": "پرونده‌های فاقد مساحت", "count": sum(1 for claim in claims if claim.allocated_area_sqm is None)},
-        {"label": "منشاء اصلی نامشخص", "count": sum(1 for claim in claims if claim.primary_evidence_type == "unknown")},
+        {"label": "اشخاص فاقد کد ملی", "count": sum(1 for member in members if not member.national_id)},
+        {"label": "اشخاص فاقد شماره تماس", "count": sum(1 for member in members if member.pk not in member_phone_ids)},
+        {"label": "عضویت‌های فاقد منشاء تفویض وکالت", "count": sum(1 for claim in claims if not claim.land_allocation_reference_id)},
+        {"label": "عضویت‌های فاقد مساحت", "count": sum(1 for claim in claims if claim.allocated_area_sqm is None)},
+        {"label": "مستند اصلی نامشخص", "count": sum(1 for claim in claims if claim.primary_evidence_type == "unknown")},
         {"label": "فاقد هر چهار مدرک", "count": claims_without_documents},
-        {"label": "مدارک فاقد تاریخ", "count": sum(1 for document in [*union_cards, *powers_of_attorney, *notarial_deeds, *registered_deeds] if not document.document_date)},
-        {"label": "پرداخت‌های فاقد تاریخ", "count": sum(1 for payment in payments if not payment.paid_at)},
-        {"label": "پرداخت‌های فاقد شماره رسید", "count": sum(1 for payment in payments if not payment.receipt_number)},
-        {"label": "پرداخت‌های فاقد حساب مقصد", "count": sum(1 for payment in payments if not payment.destination_account_id)},
+        {"label": "واریزهای فاقد تاریخ", "count": sum(1 for payment in payments if not payment.paid_at)},
+        {"label": "واریزهای فاقد شماره رسید", "count": sum(1 for payment in payments if not payment.receipt_number)},
+        {"label": "واریزهای فاقد حساب مقصد", "count": sum(1 for payment in payments if not payment.destination_account_id)},
     ]
 
     duplicates = []
     duplicates.extend(duplicate_groups(Member.objects.filter(pk__in=member_ids), "national_id", "کد ملی"))
     duplicates.extend(duplicate_groups(MemberPhone.objects.filter(member_id__in=member_ids), "phone_number", "شماره تماس"))
-    duplicates.extend(duplicate_groups(UnionCard.objects.filter(claim_id__in=claim_ids), "card_number", "شماره کارت"))
     duplicates.extend(duplicate_groups(PowerOfAttorney.objects.filter(claim_id__in=claim_ids), "poa_number", "شماره وکالتنامه"))
     duplicates.extend(duplicate_groups(PowerOfAttorney.objects.filter(claim_id__in=claim_ids), "poa_serial", "سریال وکالتنامه"))
     duplicates.extend(duplicate_groups(NotarialTransferDeed.objects.filter(claim_id__in=claim_ids), "deed_number", "شماره بنچاق"))
-    duplicates.extend(duplicate_groups(RegisteredOwnershipDeed.objects.filter(claim_id__in=claim_ids), "registration_number", "شماره ثبت"))
+    duplicates.extend(duplicate_groups(RegisteredOwnershipDeed.objects.filter(notarial_transfer_deed__claim_id__in=claim_ids), "registration_number", "شماره ثبت"))
     duplicates.extend(duplicate_groups(Payment.objects.filter(claim_id__in=claim_ids), "receipt_number", "شماره رسید"))
     duplicates.sort(key=lambda row: (-row["count"], row["label"], str(row["value"])))
     duplicate_summary = {
@@ -527,7 +513,6 @@ def build_dashboard(params):
             "financial": financial_chart,
             "payments": payment_timeline,
             "payment_accounts": payment_accounts_chart,
-            "deed_chain": deed_chain_chart,
             "attachments": attachment_chart,
             "member_profile": member_profile_chart,
             "poa_cities": poa_city_map,

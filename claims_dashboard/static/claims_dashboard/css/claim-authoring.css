@@ -15,6 +15,29 @@
     min-width: 150px;
 }
 
+/* Compact two-choice toggle (e.g. the بنچاق yes/no switch on stage 4). */
+.authoring-segment.authoring-segment-sm .btn {
+    min-width: 0;
+    padding: 0.2rem 0.9rem;
+    font-size: 0.8125rem;
+}
+
+.authoring-radio-group {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    min-height: 2.25rem;
+}
+
+.authoring-partner-share {
+    width: 220px;
+    max-width: 100%;
+}
+
+.authoring-partner-share .mb-3 {
+    margin-bottom: 0 !important;
+}
+
 .authoring-section-divider {
     border-top: 1px dashed var(--vz-border-color);
     margin: 1.25rem 0;
@@ -88,4 +111,158 @@
     .authoring-tab-actions .ms-auto {
         margin-left: 0 !important;
     }
+}
+
+/* --- Create-page wizard (claim_create_form.html only) --- */
+
+.authoring-save-bar {
+    /* Sits naturally at the top of the page and scrolls away with
+       everything else -- no card, no border, no sticky positioning. */
+    padding: 4px 0 12px;
+}
+
+.authoring-stage-timeline {
+    padding: 14px 0 28px;
+}
+
+.timeline-nodes {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    list-style: none;
+    padding: 10px 0 0;
+    margin: 0;
+}
+
+.timeline-nodes::before {
+    content: "";
+    position: absolute;
+    top: 37.5px;
+    right: 10%;
+    left: 10%;
+    height: 3px;
+    background: var(--vz-border-color);
+    z-index: 0;
+}
+
+.timeline-node-item {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+}
+
+.timeline-node {
+    background: none;
+    border: none;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .6rem;
+    cursor: pointer;
+}
+
+.timeline-circle {
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    background: #fff;
+    border: 2px solid rgba(var(--vz-primary-rgb), .3);
+    color: rgba(var(--vz-primary-rgb), .55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 23px;
+    transition: all .2s;
+}
+
+.timeline-label {
+    font-size: 13px;
+    font-weight: 700;
+    color: rgba(var(--vz-primary-rgb), .55);
+}
+
+.timeline-node.done .timeline-circle {
+    background: var(--vz-success);
+    border-color: var(--vz-success);
+    color: #fff;
+}
+
+.timeline-node.done .timeline-label {
+    color: var(--vz-success);
+}
+
+.timeline-node.active .timeline-circle {
+    background: var(--vz-primary);
+    border-color: var(--vz-primary);
+    color: #fff;
+    box-shadow: 0 0 0 6px rgba(var(--vz-primary-rgb), .18);
+}
+
+.timeline-node.active .timeline-label {
+    color: var(--vz-primary);
+    font-weight: 800;
+}
+
+/* A stage that contains fields needing attention (validation alarms). */
+.timeline-node.has-error .timeline-circle {
+    background: var(--vz-danger);
+    border-color: var(--vz-danger);
+    color: #fff;
+}
+
+.timeline-node.has-error .timeline-label {
+    color: var(--vz-danger);
+}
+
+.timeline-node.has-error.active .timeline-circle {
+    box-shadow: 0 0 0 6px rgba(var(--vz-danger-rgb), .18);
+}
+
+.authoring-stage-box {
+    background: var(--vz-primary-bg-subtle);
+    border: 1px solid var(--vz-primary);
+    border-radius: 6px;
+    padding: 20px;
+}
+
+@media (max-width: 575.98px) {
+    .authoring-save-bar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .authoring-save-bar .d-flex {
+        width: 100%;
+    }
+
+    .authoring-save-bar .btn {
+        flex: 1;
+    }
+}
+
+/* "شخص شریک" entries on the create page: one card per person. */
+.authoring-partner-entry {
+    padding: 20px 20px 8px;
+}
+
+/* بنچاق rows (step 4) with their nested registered-deed list. */
+.authoring-ntd-row {
+    border-inline-start: 3px solid var(--vz-primary);
+}
+
+.authoring-ntd-registered {
+    background: var(--vz-tertiary-bg);
+    border: 1px dashed var(--vz-border-color);
+    border-radius: 6px;
+    margin-bottom: 12px;
+    padding: 14px 14px 8px;
+}
+
+.authoring-ntd-registered .authoring-repeatable-row {
+    background: var(--vz-secondary-bg);
+}
+.pending-upload-name {
+    max-width: min(360px, 70%);
+    min-width: 0;
 }

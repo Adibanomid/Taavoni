@@ -1,0 +1,15 @@
+{# All "شخص شریک" entries of the create page's first stage. #}
+<input type="hidden" name="partners-TOTAL_FORMS" id="id_partners-TOTAL_FORMS" value="{{ bundle.partners.total_forms }}">
+<div class="authoring-repeatable-list" data-partner-list>
+    {% for entry in bundle.partners.entries %}
+    {% include "claims_dashboard/partials/forms/partner_entry.html" with entry=entry %}
+    {% endfor %}
+</div>
+
+<button type="button" class="btn btn-sm btn-soft-primary mt-3" data-add-partner>
+    <i class="ri-add-line align-bottom me-1"></i> افزودن شخص شریک
+</button>
+
+<template id="partner-empty-entry">
+    {% include "claims_dashboard/partials/forms/partner_entry.html" with entry=bundle.partners.empty_entry %}
+</template>

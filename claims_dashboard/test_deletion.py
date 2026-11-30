@@ -3,12 +3,11 @@ import tempfile
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
-from django.contrib.contenttypes.models import ContentType
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from ownership_claims.models import Attachment, Member, MemberPhone, OwnershipClaim, Payment, UnionCard
+from ownership_claims.models import attachments_manager, ClaimMembership, Member, MemberPhone, OwnershipClaim, Payment, PowerOfAttorney
 
 
 class DeletionWorkflowTests(TestCase):
@@ -30,13 +29,13 @@ class DeletionWorkflowTests(TestCase):
     def create_member(self, number="M-DELETE"):
         return Member.objects.create(membership_number=number, first_name="علی", last_name="آزمون")
 
-    def create_claim(self, member, number="C-DELETE"):
-        return OwnershipClaim.objects.create(file_number=number, member=member)
+    def create_claim(self, member, number='893369753'):
+        claim = OwnershipClaim.objects.create(file_number=number)
+        ClaimMembership.objects.create(claim=claim, member=member, share=1)
+        return claim
 
     def attach(self, target, name):
-        attachment = Attachment.objects.create(
-            content_type=ContentType.objects.get_for_model(target),
-            object_id=target.pk,
+        attachment = attachments_manager(target).create(
             file=SimpleUploadedFile(name, b"stage-four-delete-test"),
             original_filename=name,
         )
@@ -46,10 +45,17 @@ class DeletionWorkflowTests(TestCase):
         member = self.create_member()
         phone = MemberPhone.objects.create(member=member, phone_number="09120000000")
         claim = self.create_claim(member)
+        claim.union_card_image.save("card.png", SimpleUploadedFile("card.png", b"card"), save=True)
         payment = Payment.objects.create(claim=claim, amount=1000)
-        card = UnionCard.objects.create(claim=claim, card_number="CARD-DELETE")
+        poa = PowerOfAttorney.objects.create(
+            claim=claim,
+            sequence=1,
+            principal_name="شرکت تعاونی مسکن کارگران برق منطقه‌ای تهران",
+            attorney_name=str(member),
+            poa_number="POA-DELETE",
+        )
         member_attachment, member_file = self.attach(member, "member.txt")
-        related = [self.attach(target, f"related-{target._meta.model_name}.txt") for target in (claim, payment, card)]
+        related = [self.attach(target, f"related-{target._meta.model_name}.txt") for target in (claim, payment, poa)]
 
         with self.captureOnCommitCallbacks(execute=True):
             response = self.client.post(reverse("claims_dashboard:claim_delete_page", args=[claim.pk]))
@@ -57,16 +63,19 @@ class DeletionWorkflowTests(TestCase):
         self.assertRedirects(response, reverse("claims_dashboard:claims_page"))
         self.assertFalse(OwnershipClaim.objects.filter(pk=claim.pk).exists())
         self.assertFalse(Payment.objects.filter(pk=payment.pk).exists())
-        self.assertFalse(UnionCard.objects.filter(pk=card.pk).exists())
+        self.assertFalse(PowerOfAttorney.objects.filter(pk=poa.pk).exists())
         self.assertTrue(Member.objects.filter(pk=member.pk).exists())
         self.assertTrue(MemberPhone.objects.filter(pk=phone.pk).exists())
-        self.assertTrue(Attachment.objects.filter(pk=member_attachment.pk).exists())
+        self.assertTrue(type(member_attachment).objects.filter(pk=member_attachment.pk).exists())
         self.assertTrue(member_file.exists())
         for attachment, file_path in related:
-            self.assertFalse(Attachment.objects.filter(pk=attachment.pk).exists())
+            self.assertFalse(type(attachment).objects.filter(pk=attachment.pk).exists())
             self.assertFalse(file_path.exists())
 
-    def test_claim_delete_can_remove_an_unreferenced_member(self):
+    def test_claim_delete_never_removes_the_member_even_if_a_legacy_flag_is_posted(self):
+        # Claim deletion no longer cascades to members at all: members are
+        # independent records that may be linked to other claims, so a claim
+        # delete always preserves them regardless of any posted flag.
         member = self.create_member()
         phone = MemberPhone.objects.create(member=member, phone_number="09121111111")
         claim = self.create_claim(member)
@@ -80,51 +89,50 @@ class DeletionWorkflowTests(TestCase):
 
         self.assertRedirects(response, reverse("claims_dashboard:claims_page"))
         self.assertFalse(OwnershipClaim.objects.filter(pk=claim.pk).exists())
-        self.assertFalse(Member.objects.filter(pk=member.pk).exists())
-        self.assertFalse(MemberPhone.objects.filter(pk=phone.pk).exists())
-        self.assertFalse(Attachment.objects.filter(pk=attachment.pk).exists())
-        self.assertFalse(file_path.exists())
+        self.assertTrue(Member.objects.filter(pk=member.pk).exists())
+        self.assertTrue(MemberPhone.objects.filter(pk=phone.pk).exists())
+        self.assertTrue(type(attachment).objects.filter(pk=attachment.pk).exists())
+        self.assertTrue(file_path.exists())
 
-    def test_claim_and_member_delete_is_blocked_when_member_has_another_claim(self):
+    def test_claim_delete_succeeds_when_member_has_another_claim_and_both_survive(self):
         member = self.create_member()
         claim = self.create_claim(member)
-        other_claim = self.create_claim(member, "C-OTHER")
+        other_claim = self.create_claim(member, '847015935')
 
         response = self.client.post(
             reverse("claims_dashboard:claim_delete_page", args=[claim.pk]),
-            {"delete_member": "1"},
             follow=True,
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertTrue(OwnershipClaim.objects.filter(pk=claim.pk).exists())
+        self.assertFalse(OwnershipClaim.objects.filter(pk=claim.pk).exists())
         self.assertTrue(OwnershipClaim.objects.filter(pk=other_claim.pk).exists())
         self.assertTrue(Member.objects.filter(pk=member.pk).exists())
-        self.assertContains(response, "عضو در پرونده‌های دیگری استفاده شده است")
 
-    def test_claim_and_member_delete_is_blocked_when_claim_has_partner_relations(self):
-        member = self.create_member()
-        claim = self.create_claim(member)
-        partner_member = self.create_member("M-PARTNER")
-        partner_claim = self.create_claim(partner_member, "C-PARTNER")
-        claim.partners.add(partner_claim)
+    def test_claim_delete_preserves_all_co_members_of_a_multi_member_claim(self):
+        member_a = self.create_member("M-A")
+        member_b = self.create_member("M-B")
+        claim = OwnershipClaim.objects.create(file_number=807746778)
+        ClaimMembership.objects.create(claim=claim, member=member_a, share="0.5")
+        ClaimMembership.objects.create(claim=claim, member=member_b, share="0.5")
 
         response = self.client.post(
             reverse("claims_dashboard:claim_delete_page", args=[claim.pk]),
-            {"delete_member": "1"},
             follow=True,
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertTrue(OwnershipClaim.objects.filter(pk=claim.pk).exists())
-        self.assertTrue(Member.objects.filter(pk=member.pk).exists())
-        self.assertContains(response, "با پرونده‌های شریک مرتبط است")
+        self.assertFalse(OwnershipClaim.objects.filter(pk=claim.pk).exists())
+        self.assertTrue(Member.objects.filter(pk=member_a.pk).exists())
+        self.assertTrue(Member.objects.filter(pk=member_b.pk).exists())
 
     def test_member_delete_removes_phones_attachments_and_files(self):
         member = self.create_member()
         phone = MemberPhone.objects.create(member=member, phone_number="09122222222")
         member_attachment, member_file = self.attach(member, "member-only.txt")
-        phone_attachment, phone_file = self.attach(phone, "phone-only.txt")
+        photo = SimpleUploadedFile("photo.jpg", b"photo")
+        member.photo.save("photo.jpg", photo)
+        photo_file = Path(member.photo.path)
 
         with self.captureOnCommitCallbacks(execute=True):
             response = self.client.post(reverse("claims_dashboard:member_delete_page", args=[member.pk]))
@@ -132,9 +140,9 @@ class DeletionWorkflowTests(TestCase):
         self.assertRedirects(response, reverse("claims_dashboard:members_page"))
         self.assertFalse(Member.objects.filter(pk=member.pk).exists())
         self.assertFalse(MemberPhone.objects.filter(pk=phone.pk).exists())
-        self.assertFalse(Attachment.objects.filter(pk__in=[member_attachment.pk, phone_attachment.pk]).exists())
+        self.assertFalse(type(member_attachment).objects.filter(pk=member_attachment.pk).exists())
         self.assertFalse(member_file.exists())
-        self.assertFalse(phone_file.exists())
+        self.assertFalse(photo_file.exists())
 
     def test_member_delete_is_blocked_while_claim_exists(self):
         member = self.create_member()
@@ -148,7 +156,7 @@ class DeletionWorkflowTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(Member.objects.filter(pk=member.pk).exists())
         self.assertTrue(OwnershipClaim.objects.filter(pk=claim.pk).exists())
-        self.assertContains(response, "ابتدا پرونده‌های وابسته را بررسی یا حذف کنید")
+        self.assertContains(response, "ابتدا عضویت‌های وابسته را بررسی یا حذف کنید")
 
     def test_delete_pages_reject_get_requests_and_render_confirmation_modals(self):
         member = self.create_member()
@@ -158,7 +166,6 @@ class DeletionWorkflowTests(TestCase):
         member_page = self.client.get(reverse("claims_dashboard:member_page", args=[member.pk]))
 
         self.assertContains(claim_page, "deleteClaimModal")
-        self.assertContains(claim_page, "delete_member")
         self.assertContains(member_page, "deleteMemberModal")
         self.assertContains(member_page, "disabled")
         self.assertEqual(

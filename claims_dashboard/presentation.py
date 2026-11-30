@@ -50,19 +50,12 @@ def yes_no(value):
 
 def badge_class(value):
     return {
-        "accepted": "success",
-        "verified": "success",
-        "matched": "success",
-        "rejected": "secondary",
-        "unknown": "secondary",
-        "unverified": "secondary",
-        "unchecked": "secondary",
-        "claimed": "primary",
-        "needs_review": "warning",
-        "disputed": "warning",
-        "suspicious": "danger",
+        "incomplete": "secondary",
+        "unconfirmed": "warning",
+        "confirmed": "success",
         "suspected_forgery": "danger",
-        "confirmed_forgery": "danger",
+        "matched": "success",
+        "unchecked": "secondary",
         "unmatched": "warning",
         "conflicted": "danger",
     }.get(value, "info")

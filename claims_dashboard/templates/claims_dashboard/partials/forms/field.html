@@ -1,5 +1,19 @@
 {% if field.is_hidden %}
 {{ field }}
+{% elif field.field.widget.input_type == "radio" %}
+<div class="mb-3">
+    <label class="form-label d-block">{{ field.label }}{% if field.field.required %}<span class="text-danger ms-1">*</span>{% endif %}</label>
+    <div class="authoring-radio-group">
+        {% for radio in field %}
+        <div class="form-check form-check-inline">
+            {{ radio.tag }}
+            <label class="form-check-label" for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label>
+        </div>
+        {% endfor %}
+    </div>
+    {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+    {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+</div>
 {% elif field.field.widget.input_type == "checkbox" %}
 <div class="form-check form-switch mb-3">
     {{ field }}

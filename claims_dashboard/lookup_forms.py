@@ -2,7 +2,7 @@ import re
 
 from django import forms
 
-from ownership_claims.models import Account, LandAllocationReference
+from ownership_claims.models import Account, LandAllocationReference, Region
 
 
 DIGIT_TRANSLATION = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
@@ -100,8 +100,22 @@ class AllocationReferenceManagementForm(VelzonLookupModelForm):
         if self.instance and self.instance.pk:
             queryset = queryset.exclude(pk=self.instance.pk)
         if queryset.exists():
-            raise forms.ValidationError("این شناسه تخصیص زمین قبلاً ثبت شده است.")
+            raise forms.ValidationError("این منشاء تفویض وکالت قبلاً ثبت شده است.")
         return value
 
     def clean_description(self):
         return self.cleaned_data.get("description", "").strip()
+
+
+class RegionManagementForm(VelzonLookupModelForm):
+    class Meta:
+        model = Region
+        fields = ("name",)
+
+    def clean_name(self):
+        name = " ".join(self.cleaned_data["name"].replace("ي", "ی").replace("ك", "ک").split())
+        if name == "-":
+            raise forms.ValidationError("برای بدون منطقه، گزینه خالی را در فرم عضویت انتخاب کنید.")
+        if Region.objects.filter(name__iexact=name).exclude(pk=self.instance.pk).exists():
+            raise forms.ValidationError("این منطقه قبلاً ثبت شده است.")
+        return name

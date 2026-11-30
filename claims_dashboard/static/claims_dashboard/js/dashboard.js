@@ -65,7 +65,7 @@
 
     render("#status-distribution-chart", {
         chart: { type: "bar", height: 360 },
-        series: [{ name: "پرونده", data: data.status.values.map(numeric) }],
+        series: [{ name: "عضویت", data: data.status.values.map(numeric) }],
         colors: palette,
         plotOptions: { bar: { horizontal: true, distributed: true, borderRadius: 3, barHeight: "66%" } },
         xaxis: { categories: data.status.categories, labels: { formatter: formatNumber } },
@@ -87,7 +87,7 @@
 
     render("#allocation-claims-chart", {
         chart: { type: "bar", height: allocationChartHeight },
-        series: [{ name: "تعداد پرونده", data: data.allocations.claims.map(numeric) }],
+        series: [{ name: "تعداد عضویت", data: data.allocations.claims.map(numeric) }],
         colors: [colors.info],
         plotOptions: { bar: { horizontal: true, borderRadius: 3, barHeight: "52%" } },
         xaxis: { categories: data.allocations.categories, labels: { formatter: formatNumber } },
@@ -123,8 +123,8 @@
     render("#payment-accounts-chart", {
         chart: { type: "line", height: 430 },
         series: [
-            { name: "مبلغ پرداختی", type: "column", data: data.payment_accounts.totals.map(numeric) },
-            { name: "تعداد پرداخت", type: "line", data: data.payment_accounts.counts.map(numeric) },
+            { name: "مبلغ واریزی", type: "column", data: data.payment_accounts.totals.map(numeric) },
+            { name: "تعداد واریز", type: "line", data: data.payment_accounts.counts.map(numeric) },
         ],
         colors: [colors.primary, colors.warning],
         stroke: { width: [0, 3], curve: "smooth" },
@@ -134,7 +134,7 @@
             labels: { rotate: -35, hideOverlappingLabels: false, trim: true },
         },
         yaxis: [
-            { labels: { formatter: formatNumber }, title: { text: "تومان" } },
+            { labels: { formatter: formatNumber }, title: { text: "ریال" } },
             { opposite: true, labels: { formatter: formatNumber }, title: { text: "تعداد" } },
         ],
         tooltip: { shared: true, intersect: false, y: { formatter: formatNumber } },
@@ -143,15 +143,15 @@
     render("#payment-timeline-chart", {
         chart: { type: "line", height: 380 },
         series: [
-            { name: "مبلغ پرداختی", type: "column", data: data.payments.totals.map(numeric) },
-            { name: "تعداد پرداخت", type: "line", data: data.payments.counts.map(numeric) },
+            { name: "مبلغ واریزی", type: "column", data: data.payments.totals.map(numeric) },
+            { name: "تعداد واریز", type: "line", data: data.payments.counts.map(numeric) },
         ],
         colors: [colors.primary, colors.warning],
         stroke: { width: [0, 3], curve: "smooth" },
         plotOptions: { bar: { columnWidth: "58%", borderRadius: 2 } },
         xaxis: { categories: data.payments.categories, labels: { rotate: -45, hideOverlappingLabels: true } },
         yaxis: [
-            { labels: { formatter: formatNumber }, title: { text: "تومان" } },
+            { labels: { formatter: formatNumber }, title: { text: "ریال" } },
             { opposite: true, labels: { formatter: formatNumber }, title: { text: "تعداد" } },
         ],
     });
@@ -160,7 +160,7 @@
         chart: { type: "bar", height: 380 },
         series: [
             { name: "قیمت مورد انتظار", data: data.financial.expected.map(numeric) },
-            { name: "پرداختی", data: data.financial.paid.map(numeric) },
+            { name: "واریزی", data: data.financial.paid.map(numeric) },
             { name: "مانده بدهی", data: data.financial.debt.map(numeric) },
         ],
         colors: [colors.primary, colors.success, colors.danger],
@@ -174,14 +174,6 @@
         labels: data.combinations.categories,
         colors: palette,
         plotOptions: { pie: { donut: { size: "58%", labels: { show: true, total: { show: true, label: "کل", formatter: function (chart) { return formatNumber(chart.globals.seriesTotals.reduce(function (sum, value) { return sum + value; }, 0)); } } } } } },
-    });
-
-    render("#deed-chain-chart", {
-        chart: { type: "donut", height: 320 },
-        series: data.deed_chain.values.map(numeric),
-        labels: data.deed_chain.categories,
-        colors: [colors.muted, colors.success, colors.warning, colors.danger],
-        plotOptions: { pie: { donut: { size: "58%", labels: { show: true, total: { show: true, label: "اسناد ثبتی", formatter: function (chart) { return formatNumber(chart.globals.seriesTotals.reduce(function (sum, value) { return sum + value; }, 0)); } } } } } },
     });
 
     render("#attachment-coverage-chart", {

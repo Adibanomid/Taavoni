@@ -18,7 +18,7 @@
               {{ card.label }}
             </p>
             <h3 class="fs-24 fw-semibold mb-0 mt-3">
-              {% if card.suffix == "تومان" %}{{ card.value|persian_money }}{% else %}{{ card.value|persian_value }}{% endif %} {% if card.suffix %}<small
+              {% if card.suffix == "ریال" %}{{ card.value|persian_money }}{% else %}{{ card.value|persian_value }}{% endif %} {% if card.suffix %}<small
                 class="fs-12 text-muted"
                 >{{ card.suffix }}</small
               >{% endif %}
@@ -58,7 +58,7 @@
       <div class="card-body py-3">
         <p class="text-muted mb-1">{{ card.label }}</p>
         <h5 class="text-{{ card.color }} mb-0">
-          {% if card.suffix == "تومان" %}{{ card.value|persian_money }}{% else %}{{ card.value|persian_value }}{% endif %}
+          {% if card.suffix == "ریال" %}{{ card.value|persian_money }}{% else %}{{ card.value|persian_value }}{% endif %}
           <small class="fs-11 text-muted">{{ card.suffix }}</small>
         </h5>
       </div>
